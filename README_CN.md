@@ -31,14 +31,6 @@
 
 临时托管仅用于向上游生成服务提供可访问的参考素材 URL。请根据素材隐私要求选择是否启用第三方临时存储。
 
-## 界面预览
-
-![主界面](screenshot/main.png)
-
-![任务历史](screenshot/history.png)
-
-![媒体库](screenshot/media.png)
-
 ## 快速开始
 
 ### 环境要求
