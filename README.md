@@ -31,14 +31,6 @@ A self-hosted, single-user Seedance 2.0 video generation workbench built with Fa
 
 Temporary hosting is used only to make reference assets reachable by the upstream generation service. Choose third-party storage according to the privacy requirements of your media.
 
-## Screenshots
-
-![Main interface](screenshot/main.png)
-
-![Task history](screenshot/history.png)
-
-![Media library](screenshot/media.png)
-
 ## Quick Start
 
 ### Requirements
