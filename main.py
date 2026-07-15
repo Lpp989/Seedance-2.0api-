@@ -1,5 +1,5 @@
 """
-SD_Video — FastAPI 视频生成应用主程序（开源简化版：SQLite3 + 无登录）
+SD_Video — FastAPI 视频生成应用主程序（SQLite3 + 无登录）
 """
 # 必须在所有 app.* 导入之前加载 .env，否则 os.getenv() 读不到值
 from dotenv import load_dotenv
