@@ -1,0 +1,97 @@
+<template x-if="currentView === 'diagnostics'">
+    <section class="flex-1 p-8 overflow-y-auto">
+        <div class="max-w-5xl mx-auto space-y-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-bold text-indigo-100">配置诊断</h2>
+                    <p class="text-xs text-slate-500 mt-1">只执行只读检查，不会显示或修改任何 API Key。</p>
+                </div>
+                <button @click="loadDiagnostics()" :disabled="diagnosticsLoading"
+                    class="px-4 py-2 rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold hover:bg-primary/20 disabled:opacity-50 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-base" :class="diagnosticsLoading ? 'animate-spin' : ''">refresh</span>
+                    <span x-text="diagnosticsLoading ? '检查中' : '重新检查'"></span>
+                </button>
+            </div>
+
+            <div class="rounded-xl bg-surface-container-low border border-primary/15 p-5">
+                <div class="flex items-start justify-between gap-4 mb-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-indigo-100 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-primary text-lg">key</span>
+                            Microflow API 快捷配置
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-1">保存后立即生效并写入 .env；Key 留空表示保持当前值。</p>
+                    </div>
+                    <span class="text-[10px] px-2 py-1 rounded-full font-label"
+                        :class="seedanceSettings.keyConfigured ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'"
+                        x-text="seedanceSettings.keyHint"></span>
+                </div>
+
+                <div class="space-y-4">
+                    <label class="block">
+                        <span class="text-[11px] text-slate-400 font-label">API URL</span>
+                        <input type="url" x-model.trim="seedanceSettings.url"
+                            placeholder="https://gateway.microflow.ai"
+                            class="mt-1.5 w-full rounded-lg bg-surface-container border border-white/10 px-3 py-2.5 text-sm text-indigo-100 outline-none focus:border-primary/50" />
+                    </label>
+                    <label class="block">
+                        <span class="text-[11px] text-slate-400 font-label">API Key</span>
+                        <div class="relative mt-1.5">
+                            <input :type="showSeedanceKey ? 'text' : 'password'" x-model="seedanceSettings.key"
+                                :placeholder="seedanceSettings.keyConfigured ? '留空保持当前 Key，填写则替换' : '请输入 Microflow API Key'"
+                                autocomplete="new-password"
+                                class="w-full rounded-lg bg-surface-container border border-white/10 px-3 py-2.5 pr-11 text-sm text-indigo-100 outline-none focus:border-primary/50" />
+                            <button type="button" @click="showSeedanceKey = !showSeedanceKey"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-primary">
+                                <span class="material-symbols-outlined text-lg" x-text="showSeedanceKey ? 'visibility_off' : 'visibility'"></span>
+                            </button>
+                        </div>
+                    </label>
+                    <div class="flex items-center justify-between gap-4">
+                        <p class="text-xs" :class="seedanceSettingsMessage.startsWith('保存失败') ? 'text-red-400' : 'text-green-400'" x-text="seedanceSettingsMessage"></p>
+                        <button @click="saveSeedanceSettings()" :disabled="seedanceSettingsSaving || !seedanceSettings.url"
+                            class="shrink-0 px-5 py-2.5 rounded-lg bg-primary text-on-primary text-xs font-bold hover:opacity-90 disabled:opacity-40 flex items-center gap-2">
+                            <span class="material-symbols-outlined text-base" :class="seedanceSettingsSaving ? 'animate-spin' : ''" x-text="seedanceSettingsSaving ? 'progress_activity' : 'save'"></span>
+                            <span x-text="seedanceSettingsSaving ? '保存中' : '保存并生效'"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div x-show="diagnosticsError" class="p-4 rounded-xl border border-red-500/20 bg-red-500/10 text-error text-sm" x-text="diagnosticsError"></div>
+
+            <template x-if="diagnostics">
+                <div class="space-y-6">
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="rounded-xl bg-green-500/10 border border-green-500/20 p-4"><p class="text-2xl font-bold text-green-400" x-text="diagnostics.summary.ok"></p><p class="text-xs text-slate-500">正常</p></div>
+                        <div class="rounded-xl bg-yellow-500/10 border border-yellow-500/20 p-4"><p class="text-2xl font-bold text-yellow-400" x-text="diagnostics.summary.warning"></p><p class="text-xs text-slate-500">警告</p></div>
+                        <div class="rounded-xl bg-red-500/10 border border-red-500/20 p-4"><p class="text-2xl font-bold text-red-400" x-text="diagnostics.summary.error"></p><p class="text-xs text-slate-500">异常</p></div>
+                    </div>
+
+                    <div class="grid md:grid-cols-2 gap-3">
+                        <template x-for="item in diagnostics.checks" :key="item.name">
+                            <div class="rounded-xl bg-surface-container-low border border-white/5 p-4 flex gap-3">
+                                <span class="material-symbols-outlined" :class="item.status === 'ok' ? 'text-green-400' : (item.status === 'warning' ? 'text-yellow-400' : 'text-red-400')" x-text="item.status === 'ok' ? 'check_circle' : (item.status === 'warning' ? 'warning' : 'error')"></span>
+                                <div class="min-w-0"><p class="text-sm font-bold text-indigo-100" x-text="item.name"></p><p class="text-xs text-slate-500 mt-1 break-all" x-text="item.message"></p><p x-show="item.path" class="text-[10px] text-slate-600 mt-1 break-all" x-text="item.path"></p></div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="rounded-xl bg-surface-container-low border border-white/5 p-5">
+                        <h3 class="text-sm font-bold text-indigo-100 mb-4">当前配置（已脱敏）</h3>
+                        <dl class="grid md:grid-cols-2 gap-x-8 gap-y-3 text-xs">
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">API 地址</dt><dd class="text-slate-300 break-all" x-text="diagnostics.configuration.seedance_url"></dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">存储模式</dt><dd class="text-slate-300" x-text="diagnostics.configuration.storage_mode"></dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Standard</dt><dd class="text-slate-300 break-all" x-text="diagnostics.configuration.standard_model"></dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">Fast</dt><dd class="text-slate-300 break-all" x-text="diagnostics.configuration.fast_model"></dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">单任务上限</dt><dd class="text-slate-300" x-text="'$' + diagnostics.configuration.per_task_limit_usd.toFixed(2)"></dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">每日预算</dt><dd class="text-slate-300" x-text="'$' + diagnostics.configuration.daily_limit_usd.toFixed(2)"></dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">今日实耗</dt><dd class="text-slate-300" x-text="'$' + diagnostics.configuration.today_actual_usd.toFixed(2)"></dd></div>
+                            <div class="flex justify-between gap-4"><dt class="text-slate-500">待结算预估</dt><dd class="text-slate-300" x-text="'$' + diagnostics.configuration.today_pending_estimated_usd.toFixed(2)"></dd></div>
+                        </dl>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </section>
+</template>

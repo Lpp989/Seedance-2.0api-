@@ -3,6 +3,8 @@ import time
 import json
 import os
 import tempfile
+import hashlib
+import uuid
 from typing import Optional
 
 import httpx
@@ -14,7 +16,12 @@ from app.config import settings
 from app.dailylogger import daily_logger
 from app.volcano_api import volcano_api, VolcanoAPIError, VolcanoGatewayError
 from app.database import (
-    create_task_record,
+    reserve_task_submission,
+    finalize_task_submission,
+    mark_submission_result,
+    get_daily_cost_totals,
+    claim_task_finalization,
+    update_task_usage,
     update_task_status,
     get_task,
     get_user_tasks,
@@ -34,6 +41,7 @@ from app.database import (
     delete_media_library_item,
     get_media_library_stats,
 )
+from app.costs import estimate_task_cost, actual_cost_from_usage
 from app.oss_client import (
     create_signed_url,
     get_public_url,
@@ -62,6 +70,83 @@ templates = Jinja2Templates(directory="app/template")
 logger = daily_logger.get_logger()
 
 _LOCAL_USER = "local_user"
+
+
+async def _prepare_reference_images(req: CreateTaskRequest) -> None:
+    """先在本地完成图片校验/尺寸修复，再交给公网图床。"""
+    prepared: dict[str, str] = {}
+
+    async def prepare(path: Optional[str], label: str) -> Optional[str]:
+        if not path:
+            return path
+        if path in prepared:
+            return prepared[path]
+        image_bytes = await download_file_from_bucket(settings.STORAGE_BUCKET, path)
+        fixed_bytes, width, height, changed = await ensure_min_image_size(
+            image_bytes, min_width=300, min_height=300
+        )
+        if not changed:
+            prepared[path] = path
+            logger.info("[素材预处理] %s 校验通过: path=%s size=%sx%s", label, path, width, height)
+            return path
+
+        digest = hashlib.sha256(fixed_bytes).hexdigest()[:16]
+        fixed_path = f"{_LOCAL_USER}/upload/prepared_{digest}_min300.jpg"
+        await upload_file(fixed_path, fixed_bytes, "image/jpeg")
+        prepared[path] = fixed_path
+        logger.info(
+            "[素材预处理] %s 已在公网上传前完成修复: %s -> %s size=%sx%s",
+            label, path, fixed_path, width, height,
+        )
+        return fixed_path
+
+    req.first_frame_path = await prepare(req.first_frame_path, "首帧")
+    req.last_frame_path = await prepare(req.last_frame_path, "尾帧")
+    req.reference_image_path = await prepare(req.reference_image_path, "参考图")
+    for index, ref in enumerate(req.reference_inputs or []):
+        if (ref or {}).get("type") == "reference_image" and ref.get("storage_path"):
+            ref["storage_path"] = await prepare(ref["storage_path"], f"参考图{index + 1}")
+
+
+def _estimate_for_request(req: CreateTaskRequest, model_id: str, resolution: str) -> dict:
+    has_video_input = bool(
+        req.reference_video_path
+        or any((item or {}).get("type") == "reference_video" for item in (req.reference_inputs or []))
+    )
+    has_references = bool(
+        req.first_frame_path or req.last_frame_path or req.reference_image_path
+        or req.reference_video_path or req.reference_audio_path or req.reference_inputs
+    )
+    return estimate_task_cost(
+        model=model_id,
+        duration=req.duration,
+        resolution=resolution,
+        generate_audio=req.generate_audio,
+        has_video_input=has_video_input,
+        has_references=has_references,
+    )
+
+
+@router.post("/api/cost/estimate")
+async def estimate_cost(req: CreateTaskRequest):
+    model_config = settings.MODELS.get(req.model)
+    if not model_config or not model_config.get("available"):
+        raise HTTPException(status_code=400, detail=f"不支持或不可用的模型: {req.model}")
+    resolution = req.resolution or "720p"
+    if resolution not in model_config.get("resolutions", []):
+        raise HTTPException(status_code=400, detail=f"模型不支持分辨率: {resolution}")
+    estimate = _estimate_for_request(req, model_config["id"], resolution)
+    daily = await get_daily_cost_totals()
+    return {
+        **estimate,
+        # 视频生成会产生真实费用，因此无论金额大小都由用户显式确认。
+        "requires_confirmation": True,
+        "daily": daily,
+        "limits": {
+            "per_task_usd": settings.MAX_TASK_ESTIMATED_USD,
+            "daily_usd": settings.DAILY_BUDGET_USD,
+        },
+    }
 
 
 @router.post("/api/create_task")
@@ -93,16 +178,96 @@ async def create_task(req: CreateTaskRequest):
         )
 
     model_id = model_config["id"]
+    effective_resolution = req.resolution or "720p"
+    if effective_resolution not in ("480p", "720p", "1080p"):
+        raise HTTPException(status_code=400, detail=f"不支持的分辨率: {effective_resolution}")
+    if model_id == settings.SEEDANCE20_MODEL_ID and effective_resolution == "1080p":
+        raise HTTPException(status_code=400, detail="Seedance 2.0 Fast 不支持 1080p")
+
+    estimate = _estimate_for_request(req, model_id, effective_resolution)
+    if settings.MAX_TASK_ESTIMATED_USD > 0 and estimate["estimated_cost_usd"] > settings.MAX_TASK_ESTIMATED_USD:
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "message": "本次任务预估费用超过单任务安全上限，已阻止提交。",
+                "estimate": estimate,
+                "limit_usd": settings.MAX_TASK_ESTIMATED_USD,
+            },
+        )
+    daily_cost = await get_daily_cost_totals()
+    projected_daily = daily_cost["actual_usd"] + daily_cost["pending_estimated_usd"] + estimate["estimated_cost_usd"]
+    if settings.DAILY_BUDGET_USD > 0 and projected_daily > settings.DAILY_BUDGET_USD:
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "message": "今日预算不足，已阻止提交。",
+                "estimate": estimate,
+                "daily": daily_cost,
+                "daily_limit_usd": settings.DAILY_BUDGET_USD,
+            },
+        )
+
+    fingerprint_payload = req.model_dump(exclude={"submission_key", "user_id", "access_token"})
+    fingerprint_payload["model_id"] = model_id
+    fingerprint_payload["resolution"] = effective_resolution
+    request_fingerprint = hashlib.sha256(
+        json.dumps(fingerprint_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    submission_key = (req.submission_key or str(uuid.uuid4())).strip()
+    if len(submission_key) > 128:
+        raise HTTPException(status_code=400, detail="submission_key 过长")
+
+    task, reservation_created = await reserve_task_submission(
+        submission_key=submission_key,
+        request_fingerprint=request_fingerprint,
+        model=model_id,
+        prompt=req.prompt or "",
+        ratio=req.ratio,
+        duration=req.duration,
+        resolution=effective_resolution,
+        generate_audio=req.generate_audio,
+        watermark=req.watermark,
+        conversation_id=req.conversation_id,
+        estimated_cost_usd=estimate["estimated_cost_usd"],
+    )
+    if not reservation_created:
+        existing_status = task.get("status")
+        if task.get("volcano_task_id"):
+            logger.warning("[防重复提交] 返回已有任务: key=%s task_id=%s", submission_key, task.get("id"))
+            return {
+                "success": True,
+                "duplicate": True,
+                "task_id": task.get("id"),
+                "volcano_task_id": task.get("volcano_task_id"),
+                "status": existing_status,
+                "estimate": estimate,
+            }
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "相同任务已提交或上次提交结果未知。为避免重复扣费，系统不会自动重试。",
+                "task_id": task.get("id"),
+                "status": existing_status,
+            },
+        )
 
     # 检查全局并发上限
     concurrency_limit = settings.MODEL_CONCURRENCY_LIMITS.get(req.model, 0)
     if concurrency_limit > 0:
         active_count = await count_active_tasks_by_model(model_id)
         if active_count >= concurrency_limit:
+            await mark_submission_result(task["id"], "failed", "模型并发队列已满，任务未提交到上游")
             raise HTTPException(
                 status_code=429,
                 detail=f"当前模型队列已满，处理中任务已达上限（{active_count}/{concurrency_limit}），请稍后再试。",
             )
+
+    try:
+        await _prepare_reference_images(req)
+    except Exception as e:
+        await mark_submission_result(task["id"], "failed", f"参考图预处理失败: {str(e)}")
+        logger.exception("创建任务 — 参考图预处理失败")
+        raise HTTPException(status_code=400, detail=f"参考图预处理失败: {str(e)}")
 
     # 为上传的文件获取 OSS 链接
     first_frame_url = None
@@ -138,12 +303,6 @@ async def create_task(req: CreateTaskRequest):
                         detail=f"reference_inputs[{idx}] storage_path 不能为空",
                     )
                 file_type = ref_type.replace("reference_", "")
-                if not settings.OSS_ENABLED and file_type in ("video", "audio"):
-                    type_cn = "视频" if file_type == "video" else "音频"
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"未配置 OSS 时不支持参考{type_cn}，请配置阿里云 OSS 后使用。",
-                    )
                 api_url = await get_api_url(storage_path, file_type)
                 reference_inputs.append(
                     {
@@ -166,11 +325,6 @@ async def create_task(req: CreateTaskRequest):
                     }
                 )
             if req.reference_video_path:
-                if not settings.OSS_ENABLED:
-                    raise HTTPException(
-                        status_code=400,
-                        detail="未配置 OSS 时不支持参考视频，请配置阿里云 OSS 后使用。",
-                    )
                 reference_video_url = await get_api_url(req.reference_video_path, "video")
                 reference_inputs.append(
                     {
@@ -180,11 +334,6 @@ async def create_task(req: CreateTaskRequest):
                     }
                 )
             if req.reference_audio_path:
-                if not settings.OSS_ENABLED:
-                    raise HTTPException(
-                        status_code=400,
-                        detail="未配置 OSS 时不支持参考音频，请配置阿里云 OSS 后使用。",
-                    )
                 reference_audio_url_compat = await get_api_url(req.reference_audio_path, "audio")
                 reference_inputs.append(
                     {
@@ -194,10 +343,13 @@ async def create_task(req: CreateTaskRequest):
                     }
                 )
     except ValueError as e:
+        await mark_submission_result(task["id"], "failed", str(e))
         raise HTTPException(status_code=400, detail=str(e))
-    except HTTPException:
+    except HTTPException as e:
+        await mark_submission_result(task["id"], "failed", str(e.detail))
         raise
     except Exception as e:
+        await mark_submission_result(task["id"], "failed", f"获取文件链接失败: {str(e)}")
         raise HTTPException(status_code=500, detail=f"获取文件链接失败: {str(e)}")
 
     # 将上传图片写入媒体库
@@ -253,7 +405,6 @@ async def create_task(req: CreateTaskRequest):
 
             if file_type == "image":
                 try:
-                    import hashlib
                     file_hash = hashlib.md5(storage_path.encode()).hexdigest()[:8]
                     thumbnail_bytes = await generate_image_thumbnail(file_data)
                     ts = int(time.time())
@@ -264,7 +415,6 @@ async def create_task(req: CreateTaskRequest):
             elif file_type == "video":
                 tmp_file = None
                 try:
-                    import hashlib
                     file_hash = hashlib.md5(storage_path.encode()).hexdigest()[:8]
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as f:
                         f.write(file_data)
@@ -300,34 +450,6 @@ async def create_task(req: CreateTaskRequest):
         except Exception as e:
             logger.error("上传素材入库异常: path=%s, error=%s", storage_path, e)
 
-    # 参考图尺寸约束：火山接口要求至少 300x300
-    for i, ref in enumerate(reference_inputs):
-        if ref.get("type") != "reference_image" or not ref.get("storage_path"):
-            continue
-        try:
-            original_reference_image_path = ref["storage_path"]
-            original_image_bytes = await download_file_from_bucket(
-                settings.STORAGE_BUCKET, original_reference_image_path
-            )
-            fixed_image_bytes, fixed_w, fixed_h, changed = await ensure_min_image_size(
-                original_image_bytes,
-                min_width=300,
-                min_height=300,
-            )
-            if changed:
-                ts = int(time.time())
-                fixed_path = f"{_LOCAL_USER}/upload/refs_{ts}_reference_image_{i + 1}_min300.jpg"
-                await upload_file(fixed_path, fixed_image_bytes, "image/jpeg")
-                reference_inputs[i]["storage_path"] = fixed_path
-                reference_inputs[i]["url"] = await get_api_url(fixed_path, "image")
-                logger.info(
-                    "reference_image 尺寸过小，已自动放大后重传: original_path=%s -> fixed_path=%s, size=%sx%s",
-                    original_reference_image_path, fixed_path, fixed_w, fixed_h,
-                )
-        except Exception as e:
-            logger.error(f"创建任务 — 参考图处理失败: {e}", exc_info=True)
-            raise HTTPException(status_code=400, detail=f"参考图处理失败: {str(e)}")
-
     # 回填兼容字段
     first_ref_image = next((r for r in reference_inputs if r.get("type") == "reference_image"), None)
     first_ref_video = next((r for r in reference_inputs if r.get("type") == "reference_video"), None)
@@ -341,9 +463,6 @@ async def create_task(req: CreateTaskRequest):
 
     # 调用火山引擎 API
     try:
-        # Seedance 2.0 强制分辨率为 720p
-        effective_resolution = "720p"
-
         volcano_result = await volcano_api.create_video_task(
             model=model_id,
             prompt=req.prompt,
@@ -367,6 +486,7 @@ async def create_task(req: CreateTaskRequest):
             camera_fixed=req.camera_fixed,
             service_tier=req.service_tier,
             execution_expires_after=req.execution_expires_after,
+            max_retries=1,
         )
     except HTTPException:
         raise
@@ -385,9 +505,20 @@ async def create_task(req: CreateTaskRequest):
         detail: dict = {"error_code": e.error_code, "message": str(e)}
         if hint:
             detail["hint"] = hint
-        raise HTTPException(status_code=400, detail=detail)
+        uncertain = isinstance(e, VolcanoGatewayError) or e.http_status in (502, 503, 504)
+        await mark_submission_result(
+            task["id"],
+            "submission_unknown" if uncertain else "failed",
+            str(e),
+        )
+        if uncertain:
+            detail["hint"] = "上游可能已收到请求。为防止重复扣费，本项目不会自动重试；请先到 Microflow 控制台核对。"
+        raise HTTPException(status_code=502 if uncertain else 400, detail=detail)
     except Exception as e:
         logger.exception("火山引擎 create_video_task 调用失败")
+        await mark_submission_result(
+            task["id"], "submission_unknown", f"创建请求结果未知: {str(e)}"
+        )
         raise HTTPException(status_code=502, detail=f"火山引擎 API 调用失败: {str(e)}")
 
     volcano_task_id = volcano_result.get("id", "")
@@ -411,23 +542,16 @@ async def create_task(req: CreateTaskRequest):
         elif ref_type == "reference_audio":
             content_inputs.append({"type": "audio_url", "path": ref.get("storage_path"), "role": "reference_audio"})
 
-    # 在数据库中创建任务记录
+    # 完成预留的数据库任务记录
     try:
-        task = await create_task_record(
-            user_id=_LOCAL_USER,
-            model=model_id,
-            prompt=req.prompt or "",
+        task = await finalize_task_submission(
+            task_id=task["id"],
+            volcano_task_id=volcano_task_id,
             input_path=(
                 req.first_frame_path or req.reference_image_path
                 or req.reference_video_path or req.reference_audio_path or ""
             ),
-            volcano_task_id=volcano_task_id,
-            ratio=req.ratio,
-            duration=req.duration,
-            generate_audio=req.generate_audio,
-            watermark=req.watermark,
             content_inputs=content_inputs,
-            conversation_id=req.conversation_id,
             api_request_raw=api_request_raw,
             api_response_raw=api_response_raw,
         )
@@ -451,6 +575,7 @@ async def create_task(req: CreateTaskRequest):
         "task_id": task.get("id"),
         "volcano_task_id": volcano_task_id,
         "status": "processing",
+        "estimate": estimate,
     }
 
 
@@ -464,12 +589,16 @@ async def check_status(task_id: str):
         raise HTTPException(status_code=404, detail="任务不存在")
 
     # 如果已是终态，直接返回
-    if task["status"] in ("succeeded", "failed", "cancelled", "expired", "timeout", "error"):
+    if task["status"] in ("succeeded", "failed", "cancelled", "expired", "timeout", "error", "submission_unknown"):
         result = {
             "task_id": task_id,
             "status": task["status"],
             "video_url": task.get("video_url"),
             "error_message": task.get("error_message"),
+            "usage": task.get("usage_json") or {},
+            "total_tokens": task.get("total_tokens") or 0,
+            "estimated_cost_usd": task.get("estimated_cost_usd") or 0,
+            "actual_cost_usd": task.get("actual_cost_usd") or 0,
         }
         if task["status"] == "succeeded" and task.get("video_url"):
             try:
@@ -482,6 +611,20 @@ async def check_status(task_id: str):
                 )
         logger.debug("[查询任务状态] 命中终态: task_id=%s, status=%s", task_id, task.get("status"))
         return result
+
+    if task["status"] == "finalizing":
+        return {
+            "task_id": task_id,
+            "status": "running",
+            "message": "生成已完成，视频正在安全转存中...",
+        }
+
+    if task["status"] == "submitting":
+        return {
+            "task_id": task_id,
+            "status": "queued",
+            "message": "任务正在提交，请勿重复点击生成。",
+        }
 
     # 向火山引擎查询最新状态
     volcano_task_id = task.get("volcano_task_id")
@@ -505,13 +648,38 @@ async def check_status(task_id: str):
         raise HTTPException(status_code=502, detail=f"查询火山引擎任务失败: {str(e)}")
 
     new_status = volcano_result.get("status", "running")
+    usage = volcano_result.get("usage") or {}
+    if usage:
+        has_video_input = any(
+            item.get("type") == "video_url" for item in (task.get("content_inputs") or [])
+            if isinstance(item, dict)
+        )
+        actual_cost = actual_cost_from_usage(task.get("model"), usage, has_video_input)
+        task = await update_task_usage(task_id, usage, actual_cost)
 
     # 任务成功 — 执行转存逻辑
     if new_status == "succeeded":
-        content = volcano_result.get("content", {})
-        video_url = content.get("video_url", "")
+        video_url = volcano_api.extract_video_url(volcano_result)
 
         if video_url:
+            finalization_lock = await claim_task_finalization(task_id)
+            if not finalization_lock:
+                latest = await get_task(task_id)
+                if latest.get("status") == "succeeded" and latest.get("video_url"):
+                    signed_url = await create_signed_url(latest["video_url"])
+                    return {
+                        "task_id": task_id,
+                        "status": "succeeded",
+                        "video_url": latest["video_url"],
+                        "signed_video_url": signed_url,
+                        "usage": latest.get("usage_json") or {},
+                        "actual_cost_usd": latest.get("actual_cost_usd") or 0,
+                    }
+                return {
+                    "task_id": task_id,
+                    "status": "running",
+                    "message": "另一个处理进程正在转存视频...",
+                }
             try:
                 video_data = await volcano_api.download_video(video_url)
                 user_id = _LOCAL_USER
@@ -619,6 +787,8 @@ async def check_status(task_id: str):
                     "status": "succeeded",
                     "video_url": storage_path,
                     "signed_video_url": signed_url,
+                    "usage": task.get("usage_json") or {},
+                    "actual_cost_usd": task.get("actual_cost_usd") or 0,
                 }
             except Exception as e:
                 await update_task_status(

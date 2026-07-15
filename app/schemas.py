@@ -7,6 +7,8 @@ from typing import Optional, List
 class CreateTaskRequest(BaseModel):
     """创建视频生成任务的请求体"""
     model: str = "seedance-2.0"
+    # 前端每次点击生成时创建；同一次提交重发时必须保持不变。
+    submission_key: Optional[str] = None
     prompt: Optional[str] = None
     # 上传到 OSS 后的路径
     first_frame_path: Optional[str] = None

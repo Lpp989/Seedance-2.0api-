@@ -13,7 +13,7 @@ window.AppModules.generator_ui = {
                 if (!['480p', '720p', '1080p'].includes(this.params.resolution)) {
                     this.params.resolution = '720p';
                 }
-            } else if (modelId === 'seedance-2.0') {
+            } else if (modelId === 'seedance-2.0' || modelId === 'seedance-2.0-fast') {
                 // 2.0 默认配置：720P, 4秒, 音频 TRUE, 水印 FALSE
                 this.params.resolution = '720p';
                 this.params.duration = 4;

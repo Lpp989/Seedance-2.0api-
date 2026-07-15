@@ -1,6 +1,6 @@
 """
 火山引擎 Seedance API 模块 — 视频生成任务管理
-Base URL: https://ark.cn-beijing.volces.com
+Seedance 2.0 Base URL: https://gateway.microflow.ai
 """
 
 import httpx
@@ -73,13 +73,60 @@ class VolcanoVideoAPI:
 
     @staticmethod
     def _is_seedance20_model(model: Optional[str]) -> bool:
-        return bool(model and model == settings.SEEDANCE20_MODEL_ID)
+        return bool(model and model in {
+            settings.SEEDANCE20_MODEL_ID,
+            settings.SEEDANCE20_STANDARD_MODEL_ID,
+        })
 
     def _get_seedance20_headers(self) -> dict:
         return {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self.seedance20_key}",
         }
+
+    @staticmethod
+    def extract_video_url(result: dict) -> str:
+        """优先返回 Microflow 的持久视频地址。"""
+        content = result.get("content") or {}
+        return content.get("persistent_video_url") or content.get("video_url") or ""
+
+    @staticmethod
+    def _parse_json_response(response: httpx.Response, operation: str) -> dict:
+        """记录响应元数据，并仅在响应确为非空 JSON 时解析。"""
+        content_type = response.headers.get("content-type", "")
+        response_text = response.text or ""
+        logger.info(
+            "[Volcano API] %s响应 | status=%s | content_type=%s | url=%s | response=%s",
+            operation,
+            response.status_code,
+            content_type or "<missing>",
+            response.request.url,
+            response_text,
+        )
+
+        if not response_text.strip() or "application/json" not in content_type.lower():
+            raise VolcanoAPIError(
+                f"{operation}返回非 JSON 响应 | status={response.status_code} | "
+                f"url={response.request.url} | response={response_text[:1000]}",
+                http_status=response.status_code,
+            )
+
+        try:
+            result = json.loads(response_text)
+        except json.JSONDecodeError as exc:
+            raise VolcanoAPIError(
+                f"{operation}返回无效 JSON | status={response.status_code} | "
+                f"url={response.request.url} | response={response_text[:1000]}",
+                http_status=response.status_code,
+            ) from exc
+
+        if not isinstance(result, dict):
+            raise VolcanoAPIError(
+                f"{operation}返回的 JSON 不是对象 | status={response.status_code} | "
+                f"url={response.request.url} | response={response_text[:1000]}",
+                http_status=response.status_code,
+            )
+        return result
 
     def _build_content(
         self,
@@ -244,7 +291,7 @@ class VolcanoVideoAPI:
         request = exc.request
 
         try:
-            body_obj = response.json()
+            body_obj = json.loads(response.text)
             body_text = json.dumps(body_obj, ensure_ascii=False)
         except Exception:
             body_text = response.text or ""
@@ -278,7 +325,7 @@ class VolcanoVideoAPI:
     def _extract_error_code(exc: httpx.HTTPStatusError) -> str:
         """从响应体中提取火山方舟错误码，解析失败时返回空字符串。"""
         try:
-            body = exc.response.json()
+            body = json.loads(exc.response.text)
             # 获取 Ark/Standard 格式: {"error": {"code": "..."}}
             error_code = (body.get("error") or {}).get("code", "")
             
@@ -314,11 +361,12 @@ class VolcanoVideoAPI:
         camera_fixed: bool = None,
         service_tier: str = None,
         execution_expires_after: int = None,
+        max_retries: int = 1,
     ) -> dict:
         """
         创建视频生成任务
         
-        POST /api/v3/contents/generations/tasks
+        POST /seedance/v1/video/generations
         
         Returns:
             API 响应，包含 task_id 等信息
@@ -398,105 +446,92 @@ class VolcanoVideoAPI:
                 "duration": duration,
                 "generate_audio": generate_audio,
                 "watermark": watermark,
+                "resolution": resolution or "720p",
             }
+
+            if model == settings.SEEDANCE20_MODEL_ID and payload["resolution"] == "1080p":
+                raise VolcanoAPIError("Fast 模型不支持 1080p，请使用 Standard 模型")
 
             logger.info(f"[Volcano API] Seedance 2.0 准备提交 | 映射后提示词: {cleaned_prompt[:100]}... | 原始Token: {original_tokens}")
 
-            # 设置较长的超时时间（120秒），因为火山 API 在创建任务时可能需要花时间去下载验证视频分辨率/时长
+            # 创建任务默认绝不自动重试：连接中断时上游可能已经扣费并创建成功。
             async with httpx.AsyncClient(timeout=120.0) as client:
-                try:
-                    response = await client.post(
-                        f"{self.seedance20_url}/contents/generations/tasks",
-                        headers=self._get_seedance20_headers(),
-                        json=payload,
-                    )
-                    response.raise_for_status()
-                    result = response.json()
-                    logger.info(f"[Volcano API] Seedance 2.0 任务创建成功 | 任务ID: {result.get('id')}")
-                    return {"id": result.get("id"), "api_request_raw": payload, "api_response_raw": result}
-                except httpx.HTTPStatusError as e:
-                    payload_log = self._safe_payload_for_log(payload)
-                    msg = self._build_http_error_message("创建 Seedance 2.0 任务失败", e, payload=payload_log)
-                    error_code = self._extract_error_code(e)
-                    logger.error(f"[创建任务失败] 错误信息: {msg}, 错误码: {error_code}, HTTP状态: {e.response.status_code}")
-                    raise VolcanoAPIError(
-                        msg,
-                        error_code=error_code,
-                        http_status=e.response.status_code,
-                    ) from e
+                for attempt in range(max_retries):
+                    try:
+                        response = await client.post(
+                            f"{self.seedance20_url}/seedance/v1/video/generations",
+                            headers=self._get_seedance20_headers(),
+                            json=payload,
+                        )
+                        response.raise_for_status()
+                        result = self._parse_json_response(response, "创建 Seedance 2.0 任务")
+                        logger.info(f"[Volcano API] Seedance 2.0 任务创建成功 | 任务ID: {result.get('id')}")
+                        return {"id": result.get("id"), "api_request_raw": payload, "api_response_raw": result}
+                    except httpx.HTTPStatusError as e:
+                        if e.response.status_code in (502, 503, 504) and attempt < max_retries - 1:
+                            logger.warning(
+                                "[Volcano API] 创建任务网关异常，准备重试(%s/%s) | status=%s | url=%s",
+                                attempt + 1,
+                                max_retries,
+                                e.response.status_code,
+                                e.request.url,
+                            )
+                            await asyncio.sleep(2.0 * (attempt + 1))
+                            continue
 
-        payload = {
-            "model": model,
-            "content": content,
-            "ratio": ratio,
-            "duration": duration,
-            "watermark": watermark,
-        }
+                        payload_log = self._safe_payload_for_log(payload)
+                        msg = self._build_http_error_message("创建 Seedance 2.0 任务失败", e, payload=payload_log)
+                        error_code = self._extract_error_code(e)
+                        logger.error(f"[创建任务失败] 错误信息: {msg}, 错误码: {error_code}, HTTP状态: {e.response.status_code}")
+                        raise VolcanoAPIError(
+                            msg,
+                            error_code=error_code,
+                            http_status=e.response.status_code,
+                        ) from e
+                    except (httpx.ConnectError, httpx.TimeoutException) as e:
+                        if attempt < max_retries - 1:
+                            logger.warning(
+                                "[Volcano API] 创建任务连接异常，准备重试(%s/%s) | error=%s",
+                                attempt + 1,
+                                max_retries,
+                                str(e),
+                            )
+                            await asyncio.sleep(2.0 * (attempt + 1))
+                            continue
+                        raise VolcanoGatewayError(
+                            f"创建 Microflow 任务连接失败，已重试 {max_retries} 次: {str(e)}",
+                            http_status=504,
+                        ) from e
 
-        # 保留旧模型分支（当前仅 Seedance 2.0 可用）
-        if False:
-            payload["generate_audio"] = generate_audio
-            payload["return_last_frame"] = return_last_frame
-            payload["draft"] = draft
-
-            if resolution:
-                payload["resolution"] = resolution
-            if seed is not None:
-                payload["seed"] = seed
-            if camera_fixed is not None:
-                payload["camera_fixed"] = camera_fixed
-            if service_tier:
-                payload["service_tier"] = service_tier
-            if execution_expires_after is not None:
-                payload["execution_expires_after"] = execution_expires_after
-
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            try:
-                response = await client.post(
-                    f"{self.base_url}/api/v3/contents/generations/tasks",
-                    headers=self.headers,
-                    json=payload,
-                )
-                response.raise_for_status()
-                result = response.json()
-                logger.info(f"[Volcano API] 任务创建成功 | 模型: {model} | 任务ID: {result.get('id')}")
-                return {"id": result.get("id"), "api_request_raw": payload, "api_response_raw": result}
-            except httpx.HTTPStatusError as e:
-                payload_log = self._safe_payload_for_log(payload)
-                msg = self._build_http_error_message("创建火山视频任务失败", e, payload=payload_log)
-                error_code = self._extract_error_code(e)
-                logger.error(f"[创建任务失败] 错误信息: {msg}, 错误码: {error_code}, HTTP状态: {e.response.status_code}")
-                raise VolcanoAPIError(
-                    msg,
-                    error_code=error_code,
-                    http_status=e.response.status_code,
-                ) from e
+        raise VolcanoAPIError(f"Microflow 不支持模型: {model}")
 
     async def query_task(self, task_id: str, model: Optional[str] = None, max_retries: int = 3) -> dict:
         """
         查询视频生成任务状态
         
-        GET /api/v3/contents/generations/tasks/{task_id}
+        GET /seedance/v1/videos/{task_id}
         
         Returns:
             任务详情，包含 status, content(video_url) 等
         """
-        base_url = self.seedance20_url if self._is_seedance20_model(model) else self.base_url
-        endpoint = f"/contents/generations/tasks/{task_id}" if self._is_seedance20_model(model) else f"/api/v3/contents/generations/tasks/{task_id}"
-        headers = self._get_seedance20_headers() if self._is_seedance20_model(model) else self.headers
+        if not self._is_seedance20_model(model):
+             raise VolcanoAPIError(f"Microflow 不支持模型: {model}")
 
-        if self._is_seedance20_model(model) and (not self.seedance20_url or not self.seedance20_key):
+        if not self.seedance20_url or not self.seedance20_key:
              msg = "Seedance 2.0 配置缺失：请检查 SEEDANCE20_URL 与 SEEDANCE20_KEY"
              logger.error(f"[Volcano API] {msg}")
              raise RuntimeError(msg)
+
+        url = f"{self.seedance20_url}/seedance/v1/videos/{task_id}"
+        headers = self._get_seedance20_headers()
 
         last_exc: Optional[Exception] = None
         for attempt in range(max_retries):
             try:
                 async with httpx.AsyncClient(timeout=30.0) as client:
-                    response = await client.get(f"{base_url}{endpoint}", headers=headers)
+                    response = await client.get(url, headers=headers)
                     response.raise_for_status()
-                    return response.json()
+                    return self._parse_json_response(response, "查询 Seedance 2.0 任务")
             except httpx.HTTPStatusError as e:
                 # 检查是否为网关类错误（502, 503, 504）
                 if e.response.status_code in (502, 503, 504):
@@ -533,77 +568,12 @@ class VolcanoVideoAPI:
         page_size: int = 20,
         status: Optional[str] = None,
     ) -> dict:
-        """
-        查询视频生成任务列表
-        
-        GET /api/v3/contents/generations/tasks
-        """
-        params = {"page_num": page_num, "page_size": page_size}
-        if status:
-            params["status"] = status
-
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            try:
-                response = await client.get(
-                    f"{self.base_url}/api/v3/contents/generations/tasks",
-                    headers=self.headers,
-                    params=params,
-                )
-                response.raise_for_status()
-                return response.json()
-            except httpx.HTTPStatusError as e:
-                msg = self._build_http_error_message("查询火山任务列表失败", e, payload=params)
-                logger.error(msg)
-                raise RuntimeError(msg) from e
+        """Microflow 当前未提供远程任务列表接口。"""
+        raise VolcanoAPIError("Microflow Seedance API 不支持查询远程任务列表")
 
     async def cancel_task(self, task_id: str, model: Optional[str] = None) -> dict:
-        """
-        取消或删除视频生成任务
-        
-        DELETE /api/v3/contents/generations/tasks/{task_id}
-        
-        行为（官方文档）:
-        - queued    -> 取消排队, 状态变为 cancelled
-        - running   -> 不支持，返回错误
-        - succeeded/failed/expired -> 删除记录，无返回参数
-        - cancelled -> 不支持
-        """
-        if self._is_seedance20_model(model):
-            if not self.seedance20_url or not self.seedance20_key:
-                msg = "Seedance 2.0 配置缺失：请检查 SEEDANCE20_URL 与 SEEDANCE20_KEY"
-                logger.error(f"[Volcano API] {msg}")
-                raise RuntimeError(msg)
-
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                try:
-                    response = await client.delete(
-                        f"{self.seedance20_url}/contents/generations/tasks/{task_id}",
-                        headers=self._get_seedance20_headers(),
-                    )
-                    response.raise_for_status()
-                    # 官方文档：本接口无返回参数，body 可能为空
-                    text = response.text.strip()
-                    return response.json() if text else {"success": True}
-                except httpx.HTTPStatusError as e:
-                    msg = self._build_http_error_message("取消 Seedance 2.0 任务失败", e)
-                    logger.error(msg)
-                    raise RuntimeError(msg) from e
-
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            try:
-                response = await client.delete(
-                    f"{self.base_url}/api/v3/contents/generations/tasks/{task_id}",
-                    headers=self.headers,
-                )
-                response.raise_for_status()
-                # 官方文档：本接口无返回参数，body 可能为空（204 或空 body）
-                text = response.text.strip()
-                return response.json() if text else {"success": True}
-            except httpx.HTTPStatusError as e:
-                msg = self._build_http_error_message("取消火山任务失败", e)
-                logger.warning(msg)
-                # running 状态不支持取消，不视为致命错误，上层自行决定是否继续本地标记
-                raise RuntimeError(msg) from e
+        """Microflow 当前未提供远程取消或删除任务接口。"""
+        raise VolcanoAPIError("Microflow Seedance API 不支持远程取消任务")
 
     async def download_video(self, video_url: str) -> bytes:
         """

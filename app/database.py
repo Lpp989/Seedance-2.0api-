@@ -95,6 +95,32 @@ async def init_db() -> None:
                 FOREIGN KEY (task_id) REFERENCES tasks(id)
             );
         """)
+
+        # 轻量迁移：兼容已有数据库，不要求用户手工执行 SQL。
+        async with db.execute("PRAGMA table_info(tasks)") as cur:
+            existing_columns = {row[1] for row in await cur.fetchall()}
+        task_columns = {
+            "submission_key": "TEXT",
+            "request_fingerprint": "TEXT",
+            "resolution": "TEXT DEFAULT '720p'",
+            "finalization_lock": "TEXT",
+            "finalization_started_at": "TEXT",
+            "total_tokens": "INTEGER DEFAULT 0",
+            "estimated_cost_usd": "REAL DEFAULT 0",
+            "actual_cost_usd": "REAL DEFAULT 0",
+            "usage_json": "TEXT DEFAULT '{}'",
+        }
+        for name, definition in task_columns.items():
+            if name not in existing_columns:
+                await db.execute(f"ALTER TABLE tasks ADD COLUMN {name} {definition}")
+        await db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_submission_key "
+            "ON tasks(submission_key) WHERE submission_key IS NOT NULL"
+        )
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_tasks_request_fingerprint "
+            "ON tasks(request_fingerprint, created_at)"
+        )
         await db.commit()
     logger.info("[DB] SQLite 数据库初始化完成: %s", DB_PATH)
 
@@ -171,6 +197,141 @@ async def create_task_record(
     return task
 
 
+async def reserve_task_submission(
+    submission_key: str,
+    request_fingerprint: str,
+    model: str,
+    prompt: str,
+    ratio: str,
+    duration: int,
+    resolution: str,
+    generate_audio: bool,
+    watermark: bool,
+    conversation_id: str = None,
+    estimated_cost_usd: float = 0,
+) -> tuple[dict, bool]:
+    """原子预留本地任务。返回 (task, created)，避免重复上游 POST。"""
+    now = _now_iso()
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    task_id = str(uuid.uuid4())
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        async with db.execute(
+            "SELECT * FROM tasks WHERE submission_key = ? LIMIT 1", (submission_key,)
+        ) as cur:
+            row = await cur.fetchone()
+            if row:
+                task = _row_to_dict(row, cur)
+                await db.commit()
+                return _parse_json_fields(task, ["content_inputs", "api_request_raw", "api_response_raw", "usage_json"]), False
+
+        # 即使浏览器生成了新的 key，也拦截两分钟内完全相同的活跃请求。
+        async with db.execute(
+            """SELECT * FROM tasks
+               WHERE request_fingerprint = ? AND created_at >= ?
+               AND status IN ('submitting','submission_unknown','processing','queued','running','finalizing','succeeded')
+               ORDER BY created_at DESC LIMIT 1""",
+            (request_fingerprint, cutoff),
+        ) as cur:
+            row = await cur.fetchone()
+            if row:
+                task = _row_to_dict(row, cur)
+                await db.commit()
+                return _parse_json_fields(task, ["content_inputs", "api_request_raw", "api_response_raw", "usage_json"]), False
+
+        await db.execute(
+            """INSERT INTO tasks
+               (id, user_id, model, prompt, input_path, volcano_task_id, status,
+                ratio, duration, resolution, generate_audio, watermark, content_inputs,
+                conversation_id, submission_key, request_fingerprint,
+                estimated_cost_usd, created_at, updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                task_id, _LOCAL_USER, model, prompt, "", None, "submitting",
+                ratio, duration, resolution, int(generate_audio), int(watermark), "[]",
+                conversation_id, submission_key, request_fingerprint,
+                float(estimated_cost_usd or 0), now, now,
+            ),
+        )
+        await db.commit()
+    return await get_task(task_id), True
+
+
+async def finalize_task_submission(
+    task_id: str,
+    volcano_task_id: str,
+    input_path: str,
+    content_inputs: list,
+    api_request_raw: dict,
+    api_response_raw: dict,
+) -> dict:
+    """上游返回 task id 后完成本地占位记录。"""
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            """UPDATE tasks SET volcano_task_id=?, input_path=?, content_inputs=?,
+               api_request_raw=?, api_response_raw=?, status='processing', updated_at=?
+               WHERE id=?""",
+            (
+                volcano_task_id, input_path, json.dumps(content_inputs or []),
+                json.dumps(api_request_raw or {}), json.dumps(api_response_raw or {}),
+                _now_iso(), task_id,
+            ),
+        )
+        await db.commit()
+    return await get_task(task_id)
+
+
+async def mark_submission_result(task_id: str, status: str, error_message: str) -> dict:
+    """记录确定失败或结果未知的创建请求。"""
+    if status not in ("failed", "submission_unknown"):
+        raise ValueError(f"非法提交状态: {status}")
+    return await update_task_status(task_id, status, error_message=error_message)
+
+
+async def claim_task_finalization(task_id: str) -> str | None:
+    """原子领取视频转存权；同一任务只有一个调用方能成功。"""
+    lock_token = str(uuid.uuid4())
+    now = _now_iso()
+    stale_before = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            """UPDATE tasks SET status='finalizing', finalization_lock=?,
+               finalization_started_at=?, updated_at=?
+               WHERE id=? AND (
+                   status IN ('processing','queued','running') OR
+                   (status='finalizing' AND finalization_started_at < ?)
+               )""",
+            (lock_token, now, now, task_id, stale_before),
+        )
+        await db.commit()
+        return lock_token if cur.rowcount == 1 else None
+
+
+async def update_task_usage(task_id: str, usage: dict, actual_cost_usd: float) -> dict:
+    total_tokens = int((usage or {}).get("total_tokens") or (usage or {}).get("completion_tokens") or 0)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            """UPDATE tasks SET total_tokens=?, actual_cost_usd=?, usage_json=?, updated_at=?
+               WHERE id=?""",
+            (total_tokens, float(actual_cost_usd or 0), json.dumps(usage or {}), _now_iso(), task_id),
+        )
+        await db.commit()
+    return await get_task(task_id)
+
+
+async def get_daily_cost_totals() -> dict:
+    cutoff = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    async with aiosqlite.connect(DB_PATH) as db:
+        async with db.execute(
+            """SELECT COALESCE(SUM(actual_cost_usd),0),
+                      COALESCE(SUM(CASE WHEN actual_cost_usd=0 THEN estimated_cost_usd ELSE 0 END),0)
+               FROM tasks WHERE created_at >= ? AND status != 'failed'""",
+            (cutoff,),
+        ) as cur:
+            row = await cur.fetchone()
+    return {"actual_usd": float(row[0] or 0), "pending_estimated_usd": float(row[1] or 0)}
+
+
 async def update_task_status(
     task_id: str, status: str, video_url: str = None, error_message: str = None
 ) -> dict:
@@ -203,7 +364,7 @@ async def get_task(task_id: str) -> dict:
                 logger.warning("[DB] 获取任务为空: task_id=%s", task_id)
                 return {}
             d = _row_to_dict(row, cur)
-    return _parse_json_fields(d, ["content_inputs", "api_request_raw", "api_response_raw"])
+    return _parse_json_fields(d, ["content_inputs", "api_request_raw", "api_response_raw", "usage_json"])
 
 
 async def get_user_tasks(user_id: str = _LOCAL_USER, limit: int = 20) -> list:
@@ -214,7 +375,7 @@ async def get_user_tasks(user_id: str = _LOCAL_USER, limit: int = 20) -> list:
         ) as cur:
             rows = await cur.fetchall()
             result = _rows_to_list(rows, cur)
-    return [_parse_json_fields(d, ["content_inputs"]) for d in result]
+    return [_parse_json_fields(d, ["content_inputs", "usage_json"]) for d in result]
 
 
 async def count_active_tasks_by_model(model_id: str, max_age_hours: int = 12) -> int:
@@ -223,7 +384,7 @@ async def count_active_tasks_by_model(model_id: str, max_age_hours: int = 12) ->
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
             """SELECT COUNT(*) FROM tasks
-               WHERE model = ? AND status IN ('processing', 'queued', 'running')
+               WHERE model = ? AND status IN ('submitting', 'submission_unknown', 'processing', 'queued', 'running', 'finalizing')
                AND created_at >= ?""",
             (model_id, cutoff),
         ) as cur:
@@ -237,7 +398,7 @@ async def get_all_active_tasks(max_age_hours: int = 48) -> list:
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
             """SELECT * FROM tasks
-               WHERE status IN ('processing', 'queued', 'running')
+               WHERE status IN ('processing', 'queued', 'running', 'finalizing')
                AND created_at >= ? ORDER BY created_at ASC""",
             (cutoff,),
         ) as cur:
@@ -408,7 +569,10 @@ async def get_user_statistics(user_id: str = _LOCAL_USER) -> dict:
                 COUNT(*) as total_tasks,
                 SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END) as succeeded_tasks,
                 SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed_tasks,
-                COALESCE(SUM(CASE WHEN status = 'succeeded' THEN duration ELSE 0 END), 0) as total_video_duration
+                COALESCE(SUM(CASE WHEN status = 'succeeded' THEN duration ELSE 0 END), 0) as total_video_duration,
+                COALESCE(SUM(total_tokens), 0) as total_tokens,
+                COALESCE(SUM(actual_cost_usd), 0) as actual_cost_usd,
+                COALESCE(SUM(estimated_cost_usd), 0) as estimated_cost_usd
             FROM tasks"""
         ) as cur:
             row = await cur.fetchone()
@@ -423,6 +587,9 @@ async def get_user_statistics(user_id: str = _LOCAL_USER) -> dict:
         "succeeded_tasks": d.get("succeeded_tasks") or 0,
         "failed_tasks": d.get("failed_tasks") or 0,
         "total_video_duration": d.get("total_video_duration") or 0,
+        "total_tokens": d.get("total_tokens") or 0,
+        "actual_cost_usd": d.get("actual_cost_usd") or 0,
+        "estimated_cost_usd": d.get("estimated_cost_usd") or 0,
         "total_conversations": conv_count,
     }
 

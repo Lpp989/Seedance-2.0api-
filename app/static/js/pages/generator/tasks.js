@@ -38,6 +38,19 @@ window.AppModules.generator_tasks = {
         };
     },
     methods: {
+        async readApiResponse(response) {
+            const text = await response.text();
+            const contentType = (response.headers.get('content-type') || '').toLowerCase();
+            let data = null;
+            if (text && (contentType.includes('application/json') || /^[\s]*[{[]/.test(text))) {
+                try {
+                    data = JSON.parse(text);
+                } catch (error) {
+                    // 保留原文，让调用方显示明确错误，而不是抛 Unexpected token。
+                }
+            }
+            return { data, text, contentType };
+        },
         async submitTask(options = null) {
             const promptTextToSend = options?.promptText ?? this.promptText;
             const reusedAttachments = Array.isArray(options?.reusedAttachments) ? options.reusedAttachments : [];
@@ -69,6 +82,10 @@ window.AppModules.generator_tasks = {
             const currentLastFrame = this.lastFrame ? { ...this.lastFrame } : null;
             const currentSelectedModel = this.selectedModel;
             const currentParams = JSON.parse(JSON.stringify(this.params));
+            // 一次点击只生成一个幂等键；即使网络层重放请求，也只会创建一个上游任务。
+            const submissionKey = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                ? window.crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
             // 核心修复：清理前先捕捉所有候选引用，否则 resolveReferenceInputsByMentions 会失效
             const currentCandidates = typeof this.getMentionCandidateList === 'function' ? this.getMentionCandidateList() : [];
 
@@ -326,6 +343,66 @@ window.AppModules.generator_tasks = {
                 this.statusText = '提交任务至 AI...';
                 this.progressPercent = 30;
 
+                const taskPayload = {
+                    submission_key: submissionKey,
+                    model: currentSelectedModel,
+                    prompt: currentPrompt,
+                    first_frame_path: firstFramePath,
+                    last_frame_path: lastFramePath,
+                    reference_inputs: resolvedReferenceInputs.map(r => {
+                        let effectiveType = r.role;
+                        if (r.role === 'first_frame' || r.role === 'last_frame') effectiveType = 'reference_image';
+                        return {
+                            type: effectiveType,
+                            storage_path: r.storage_path,
+                            media_type: r.media_type || null,
+                        };
+                    }),
+                    reference_image_path: refImagePath,
+                    reference_video_path: refVideoPath,
+                    reference_audio_path: resolvedReferenceInputs.find(r => r.role === 'reference_audio')?.storage_path || null,
+                    ratio: currentParams.ratio,
+                    duration: parseInt(currentParams.duration),
+                    generate_audio: currentParams.generate_audio,
+                    watermark: currentParams.watermark,
+                    return_last_frame: currentParams.return_last_frame,
+                    draft: currentParams.draft,
+                    resolution: (currentSelectedModel === 'seedance-1.5-pro' || currentSelectedModel === 'seedance-2.0' || currentSelectedModel === 'seedance-2.0-fast')
+                        ? currentParams.resolution : null,
+                    seed: currentSelectedModel === 'seedance-1.5-pro' && currentParams.seed !== '' ? parseInt(currentParams.seed) : null,
+                    camera_fixed: currentSelectedModel === 'seedance-1.5-pro' ? currentParams.camera_fixed : null,
+                    service_tier: currentSelectedModel === 'seedance-1.5-pro' ? currentParams.service_tier : null,
+                    execution_expires_after: currentSelectedModel === 'seedance-1.5-pro'
+                        ? parseInt(currentParams.execution_expires_after) : null,
+                    conversation_id: this.currentConversation.id,
+                };
+
+                const estimateResp = await fetch('/api/cost/estimate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(taskPayload),
+                });
+                const estimateBody = await this.readApiResponse(estimateResp);
+                if (estimateResp.ok) {
+                    if (!estimateBody.data) {
+                        throw new Error(`费用估算接口返回异常：HTTP ${estimateResp.status}，${estimateBody.text.slice(0, 500) || '空响应'}`);
+                    }
+                    const cost = estimateBody.data;
+                    if (cost.requires_confirmation) {
+                        const confirmed = await this.showConfirm(
+                            '费用确认',
+                            `本次预估约 <b>$${Number(cost.estimated_cost_usd).toFixed(4)}</b>。<br><br>` +
+                            `模型预计使用 ${Number(cost.estimated_tokens).toLocaleString()} Token，` +
+                            `Microflow 预计按 ${Number(cost.billable_tokens || cost.estimated_tokens).toLocaleString()} Token 计费。<br><br>` +
+                            `${cost.billing_note || '实际费用以上游账单为准。'}<br><br>是否继续？`
+                        );
+                        if (!confirmed) {
+                            this.statusText = '已取消提交';
+                            return;
+                        }
+                    }
+                }
+
                 try {
                     await fetch('/api/messages', {
                         method: 'POST',
@@ -345,48 +422,13 @@ window.AppModules.generator_tasks = {
                 const resp = await fetch('/api/create_task', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        model: currentSelectedModel,
-                        prompt: currentPrompt,
-                        first_frame_path: firstFramePath,
-                        last_frame_path: lastFramePath,
-                        reference_inputs: resolvedReferenceInputs.map(r => {
-                            // 后端只接受 reference_image/video/audio 这三种 type
-                            // 如果用户提及的是首帧或尾帧，映射为参考图类型
-                            let effectiveType = r.role;
-                            if (r.role === 'first_frame' || r.role === 'last_frame') {
-                                effectiveType = 'reference_image';
-                            }
-                            return {
-                                type: effectiveType,
-                                storage_path: r.storage_path,
-                                media_type: r.media_type || null,
-                            };
-                        }),
-                        reference_image_path: refImagePath,
-                        reference_video_path: refVideoPath,
-                        reference_audio_path: resolvedReferenceInputs.find(r => r.role === 'reference_audio')?.storage_path || null,
-                        ratio: currentParams.ratio,
-                        duration: parseInt(currentParams.duration),
-                        generate_audio: currentParams.generate_audio,
-                        watermark: currentParams.watermark,
-                        return_last_frame: currentParams.return_last_frame,
-                        draft: currentParams.draft,
-                        resolution: (currentSelectedModel === 'seedance-1.5-pro' || currentSelectedModel === 'seedance-2.0')
-                            ? currentParams.resolution
-                            : null,
-                        seed: currentSelectedModel === 'seedance-1.5-pro' && currentParams.seed !== '' ? parseInt(currentParams.seed) : null,
-                        camera_fixed: currentSelectedModel === 'seedance-1.5-pro' ? currentParams.camera_fixed : null,
-                        service_tier: currentSelectedModel === 'seedance-1.5-pro' ? currentParams.service_tier : null,
-                        execution_expires_after: currentSelectedModel === 'seedance-1.5-pro'
-                            ? parseInt(currentParams.execution_expires_after)
-                            : null,
-                        conversation_id: this.currentConversation.id,
-                    }),
+                    body: JSON.stringify(taskPayload),
                 });
 
+                const responseBody = await this.readApiResponse(resp);
+
                 if (!resp.ok) {
-                    const err = await resp.json();
+                    const err = responseBody.data || {};
                     let errorMsg = '提交失败';
                     if (err.detail) {
                         if (typeof err.detail === 'object') {
@@ -394,11 +436,16 @@ window.AppModules.generator_tasks = {
                         } else {
                             errorMsg = err.detail;
                         }
+                    } else {
+                        errorMsg = `HTTP ${resp.status}：${responseBody.text.slice(0, 1000) || '服务器返回空响应'}`;
                     }
                     throw new Error(errorMsg);
                 }
 
-                const result = await resp.json();
+                if (!responseBody.data) {
+                    throw new Error(`任务接口返回异常：HTTP ${resp.status}，${responseBody.text.slice(0, 1000) || '空响应'}`);
+                }
+                const result = responseBody.data;
                 this.currentTaskId = result.task_id;
 
                 const snippet = (currentPrompt || '').replace(/@参考(图片|视频|音频)\d+(_[^\s]+)?/g, '').trim().slice(0, 20) || '';

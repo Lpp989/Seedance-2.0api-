@@ -2,11 +2,16 @@ import os
 import asyncio
 import base64
 import mimetypes
+import json
+import httpx
 import oss2
 from app.config import settings
 from app.dailylogger import daily_logger
 
 logger = daily_logger.get_logger()
+
+_imgbb_url_cache: dict[str, str] = {}
+_tempfile_url_cache: dict[str, str] = {}
 
 def get_bucket():
     """获取阿里云 OSS Bucket 实例"""
@@ -88,18 +93,178 @@ async def download_file(file_path: str) -> bytes:
         raise
 
 
+async def upload_to_tempfile(storage_path: str) -> str:
+    """上传本地音频/视频到 TempFile.org，并返回可供上游拉取的直链。"""
+    clean_path = storage_path.replace("\\", "/").strip().lstrip("/")
+    cached_url = _tempfile_url_cache.get(clean_path)
+    if cached_url:
+        return cached_url
+
+    abs_path = os.path.abspath(os.path.join(settings.OUTPUT_DIR, clean_path.replace("/", os.sep)))
+
+    def _read_file():
+        with open(abs_path, "rb") as f:
+            return f.read()
+
+    file_data = await asyncio.to_thread(_read_file)
+    if len(file_data) > 100 * 1024 * 1024:
+        raise ValueError("TempFile.org 单文件不能超过 100 MB")
+
+    mime = mimetypes.guess_type(storage_path)[0] or "application/octet-stream"
+    expiry_hours = int(settings.TEMPFILE_EXPIRY_HOURS)
+    if expiry_hours not in (1, 6, 24, 48):
+        expiry_hours = 6
+
+    response = None
+    for attempt in range(3):
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                response = await client.post(
+                    "https://tempfile.org/api/upload/local",
+                    data={"expiryHours": str(expiry_hours)},
+                    files={"files": (os.path.basename(clean_path), file_data, mime)},
+                )
+            if response.status_code not in (502, 503, 504) or attempt == 2:
+                break
+            logger.warning(
+                "[Storage] TempFile.org 网关异常，准备重试(%s/3): status=%s, path=%s",
+                attempt + 1, response.status_code, clean_path,
+            )
+        except (httpx.ConnectError, httpx.TimeoutException) as exc:
+            if attempt == 2:
+                raise ValueError(
+                    f"连接 TempFile.org 失败，已重试 3 次: {type(exc).__name__}: {str(exc) or '无详细信息'}"
+                ) from exc
+            logger.warning(
+                "[Storage] TempFile.org 连接异常，准备重试(%s/3): type=%s, path=%s",
+                attempt + 1, type(exc).__name__, clean_path,
+            )
+        await asyncio.sleep(2.0 * (attempt + 1))
+
+    if response is None:
+        raise ValueError("连接 TempFile.org 失败: 未收到响应")
+
+    response_text = response.text or ""
+    if response.status_code >= 400:
+        raise ValueError(
+            f"TempFile.org 上传失败: status={response.status_code}, response={response_text[:1000]}"
+        )
+    if "application/json" not in response.headers.get("content-type", "").lower():
+        raise ValueError(
+            f"TempFile.org 返回非 JSON 响应: status={response.status_code}, response={response_text[:1000]}"
+        )
+    try:
+        result = json.loads(response_text)
+    except ValueError as exc:
+        raise ValueError(
+            f"TempFile.org 返回无效 JSON: status={response.status_code}, response={response_text[:1000]}"
+        ) from exc
+
+    files = result.get("files") or []
+    file_id = files[0].get("id") if files else None
+    if not result.get("success") or not file_id:
+        raise ValueError(f"TempFile.org 响应缺少文件 ID: response={response_text[:1000]}")
+
+    direct_url = f"https://tempfile.org/{file_id}/download"
+    _tempfile_url_cache[clean_path] = direct_url
+    logger.info(
+        "[Storage] 参考文件已上传 TempFile.org，有效期 %s 小时: path=%s",
+        expiry_hours, clean_path,
+    )
+    return direct_url
+
+
 async def get_api_url(storage_path: str, file_type: str = "image") -> str:
     """获取传给 Seedance API 的媒体 URL。
     OSS 模式：返回公网 URL。
-    无 OSS 模式：图片转 base64 data URL；视频/音频不支持，抛出 ValueError。
+    无 OSS 模式：优先将图片上传 ImgBB 并返回临时公网 URL；视频/音频不支持。
     """
     if settings.OSS_ENABLED:
         return get_public_url(storage_path)
+    if file_type in ("video", "audio"):
+        if not settings.TEMPFILE_ENABLED:
+            type_cn = "视频" if file_type == "video" else "音频"
+            raise ValueError(f"参考{type_cn}需要 OSS 或启用 TempFile.org。")
+        return await upload_to_tempfile(storage_path)
     if file_type != "image":
-        type_cn = {"video": "视频", "audio": "音频"}.get(file_type, file_type)
-        raise ValueError(f"未配置 OSS 时不支持参考{type_cn}，请配置阿里云 OSS 后使用。")
+        raise ValueError(f"不支持的参考文件类型: {file_type}")
     clean_path = storage_path.replace("\\", "/").strip().lstrip("/")
     abs_path = os.path.abspath(os.path.join(settings.OUTPUT_DIR, clean_path.replace("/", os.sep)))
+
+    if settings.IMGBB_ENABLED:
+        cached_url = _imgbb_url_cache.get(clean_path)
+        if cached_url:
+            return cached_url
+
+        def _read_image():
+            with open(abs_path, "rb") as f:
+                return f.read()
+
+        image_data = await asyncio.to_thread(_read_image)
+        mime = mimetypes.guess_type(storage_path)[0] or "image/jpeg"
+        expiration = max(60, min(int(settings.IMGBB_EXPIRATION), 15552000))
+        response = None
+        last_exc = None
+        for attempt in range(3):
+            try:
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    response = await client.post(
+                        "https://api.imgbb.com/1/upload",
+                        params={"key": settings.IMGBB_API_KEY, "expiration": expiration},
+                        files={"image": (os.path.basename(clean_path), image_data, mime)},
+                    )
+                if response.status_code not in (502, 503, 504) or attempt == 2:
+                    break
+                logger.warning(
+                    "[Storage] ImgBB 网关异常，准备重试(%s/3): status=%s, path=%s",
+                    attempt + 1, response.status_code, clean_path,
+                )
+            except (httpx.ConnectError, httpx.TimeoutException) as exc:
+                last_exc = exc
+                if attempt == 2:
+                    raise ValueError(
+                        f"连接 ImgBB 失败，已重试 3 次: {type(exc).__name__}: {str(exc) or '无详细信息'}"
+                    ) from exc
+                logger.warning(
+                    "[Storage] ImgBB 连接异常，准备重试(%s/3): type=%s, path=%s",
+                    attempt + 1, type(exc).__name__, clean_path,
+                )
+            await asyncio.sleep(2.0 * (attempt + 1))
+
+        if response is None:
+            raise ValueError(
+                f"连接 ImgBB 失败: {type(last_exc).__name__ if last_exc else 'UnknownError'}"
+            )
+
+        response_text = response.text or ""
+        if response.status_code >= 400:
+            raise ValueError(
+                f"ImgBB 上传失败: status={response.status_code}, response={response_text[:1000]}"
+            )
+        if "application/json" not in response.headers.get("content-type", "").lower():
+            raise ValueError(
+                f"ImgBB 返回非 JSON 响应: status={response.status_code}, response={response_text[:1000]}"
+            )
+        try:
+            result = json.loads(response_text)
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise ValueError(
+                f"ImgBB 返回无效 JSON: status={response.status_code}, response={response_text[:1000]}"
+            ) from exc
+
+        public_url = (result.get("data") or {}).get("url")
+        if not public_url or not public_url.startswith("https://"):
+            raise ValueError(f"ImgBB 响应缺少 HTTPS 图片地址: response={response_text[:1000]}")
+
+        _imgbb_url_cache[clean_path] = public_url
+        logger.info("[Storage] 参考图片已上传 ImgBB，有效期 %s 秒: path=%s", expiration, clean_path)
+        return public_url
+
+    if "gateway.microflow.ai" in settings.SEEDANCE20_URL:
+        raise ValueError(
+            "Microflow 参考图片需要公网 HTTPS URL。请在 .env 填写 IMGBB_API_KEY 后重启项目。"
+        )
+
     def _encode():
         with open(abs_path, "rb") as f:
             data = f.read()

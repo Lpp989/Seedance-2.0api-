@@ -349,11 +349,12 @@
                     </div>
                     <div class="h-4 w-px bg-white/10 shrink-0"></div>
 
-                    <!-- 分辨率 pill buttons (seedance-1.5-pro) -->
-                    <div x-show="selectedModel === 'seedance-1.5-pro'" class="flex items-center gap-2 shrink-0">
+                    <!-- 分辨率 pill buttons -->
+                    <div x-show="selectedModel === 'seedance-1.5-pro' || selectedModel === 'seedance-2.0' || selectedModel === 'seedance-2.0-fast'"
+                        class="flex items-center gap-2 shrink-0">
                         <span class="text-[10px] font-bold text-zinc-500 uppercase tracking-wider shrink-0">分辨率</span>
                         <div class="flex gap-1.5">
-                            <template x-for="res in ['480p','720p','1080p']" :key="res">
+                            <template x-for="res in currentModelConfig?.resolutions || ['720p']" :key="res">
                                 <button @click="params.resolution = res" :disabled="params.draft" :class="params.resolution === res
                                         ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
                                         : 'text-slate-500 border-white/8 hover:border-white/20 hover:text-slate-300'"
@@ -363,8 +364,6 @@
                         </div>
                         <div class="h-4 w-px bg-white/10 shrink-0 ml-1"></div>
                     </div>
-
-                    <!-- 分辨率 pill buttons (已为 2.0 隐藏，因为 2.0 不支持显式指定分辨率，由模型自动决定最佳画质) -->
 
                     <!-- 生成音频 mini toggle -->
                     <div x-show="currentModelConfig?.has_audio" class="flex items-center gap-2 shrink-0">

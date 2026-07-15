@@ -46,16 +46,17 @@
     <script src="/static/js/pages/generator.js"></script>
     <script src="/static/js/pages/history.js"></script>
     <script src="/static/js/pages/media.js"></script>
+    <script src="/static/js/pages/diagnostics.js"></script>
     <script src="/static/js/app.js"></script>
 </head>
 
-<body class="bg-background text-on-surface font-body overflow-hidden" x-data="appState()" x-init="init()">
+<body class="w-screen h-screen bg-background text-on-surface font-body overflow-hidden" x-data="appState()" x-init="init()">
 
 
 
-    <!-- ==================== 页面主容器 (Max-width 1280 & Centered) ==================== -->
+    <!-- ==================== 页面主容器（全屏）==================== -->
     <div
-        class="w-3/4 mx-auto h-screen flex relative overflow-hidden bg-slate-950 shadow-[0_0_50px_rgba(0,0,0,0.5)] border-x border-white/5">
+        class="w-full h-full flex relative overflow-hidden bg-slate-950">
 
         <!-- ==================== 侧边栏 ==================== -->
         <aside class="h-full w-64 flex flex-col py-6 px-3 bg-slate-950 border-r border-white/5 z-50 shrink-0">
@@ -144,6 +145,12 @@
                     <span class="material-symbols-outlined text-lg">history</span>
                     <span class="font-label text-xs">任务历史</span>
                 </button>
+                <button @click="currentView = 'diagnostics'; loadDiagnostics()"
+                    :class="currentView === 'diagnostics' ? 'text-indigo-200 font-bold bg-indigo-500/10' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/50'"
+                    class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors duration-200">
+                    <span class="material-symbols-outlined text-lg">health_and_safety</span>
+                    <span class="font-label text-xs">配置诊断</span>
+                </button>
             </nav>
 
 
@@ -156,7 +163,7 @@
                 class="h-14 px-8 flex justify-between items-center bg-slate-950/40 backdrop-blur-xl border-b border-white/5 z-40 sticky top-0">
                 <div class="flex items-center gap-6">
                     <span class="text-indigo-200 font-label text-sm uppercase tracking-wider"
-                        x-text="currentView === 'generator' ? (currentConversation?.title || '视频生成') : (currentView === 'media' ? '媒体库' : '任务历史')"></span>
+                        x-text="currentView === 'generator' ? (currentConversation?.title || '视频生成') : (currentView === 'media' ? '媒体库' : (currentView === 'diagnostics' ? '配置诊断' : '任务历史'))"></span>
                 </div>
                 <div class="flex items-center gap-4">
                     <!-- 模型选择 -->
@@ -195,6 +202,7 @@
                 {% include 'pages/generator_view.html' %}
                 {% include 'pages/media_view.html' %}
                 {% include 'pages/history_view.html' %}
+                {% include 'pages/diagnostics_view.html' %}
             </div>
         </main>
     </div>

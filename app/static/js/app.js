@@ -100,6 +100,7 @@ function appState() {
     applyModule(state, modules.generator);
     applyModule(state, modules.history);
     applyModule(state, modules.media);
+    applyModule(state, modules.diagnostics);
 
     return state;
 }

@@ -8,9 +8,23 @@ OSS_BUCKET_NAME = os.getenv("OSS_BUCKET_NAME", "")  # 阿里云 OSS BUCKET_NAME
 OSS_ENDPOINT = os.getenv("OSS_ENDPOINT", "oss-cn-shanghai.aliyuncs.com")  # 阿里云 OSS ENDPOINT
 OSS_URI = os.getenv("OSS_URI", "your_bucket_name.oss-cn-shanghai.aliyuncs.com")  # 阿里云 OSS URI
 
+# ImgBB 临时图床（未配置 OSS 时用于向 Microflow 提供公网图片 URL）
+IMGBB_API_KEY = os.getenv("IMGBB_API_KEY", "")
+IMGBB_EXPIRATION = int(os.getenv("IMGBB_EXPIRATION", "3600"))
+
+# TempFile.org（无 OSS 时用于参考音频/视频）
+TEMPFILE_ENABLED = os.getenv("TEMPFILE_ENABLED", "true").lower() in ("1", "true", "yes", "on")
+TEMPFILE_EXPIRY_HOURS = int(os.getenv("TEMPFILE_EXPIRY_HOURS", "6"))
+
+# 费用保护。设为 0 可关闭对应限制。
+MAX_TASK_ESTIMATED_USD = float(os.getenv("MAX_TASK_ESTIMATED_USD", "12.00"))
+DAILY_BUDGET_USD = float(os.getenv("DAILY_BUDGET_USD", "30.00"))
+MICROFLOW_MIN_BILLABLE_TOKENS = int(os.getenv("MICROFLOW_MIN_BILLABLE_TOKENS", "0"))
+
 # 火山引擎 / Seedance 配置
-VM_SEEDANCE_20 = os.getenv("VM_SEEDANCE_20", "doubao-seedance-2-0-260128")
-SEEDANCE20_URL = os.getenv("SEEDANCE20_URL", "https://ark.cn-beijing.volces.com/api/v3").rstrip("/")
+VM_SEEDANCE_20 = os.getenv("VM_SEEDANCE_20", "doubao-seedance-2-0-fast-260128")
+VM_SEEDANCE_20_STANDARD = os.getenv("VM_SEEDANCE_20_STANDARD", "doubao-seedance-2-0-260128")
+SEEDANCE20_URL = os.getenv("SEEDANCE20_URL", "https://gateway.microflow.ai").rstrip("/")
 SEEDANCE20_KEY = os.getenv("SEEDANCE20_KEY", "[ENCRYPTION_KEY]")
 
 
@@ -24,6 +38,7 @@ class Settings:
     SEEDANCE20_URL: str = SEEDANCE20_URL
     SEEDANCE20_KEY: str = SEEDANCE20_KEY
     SEEDANCE20_MODEL_ID: str = VM_SEEDANCE_20
+    SEEDANCE20_STANDARD_MODEL_ID: str = VM_SEEDANCE_20_STANDARD
 
     # 本地 SQLite 数据库路径
     SQLITE_DB_PATH: str = os.getenv("SQLITE_DB_PATH", "data/app.db")
@@ -35,6 +50,19 @@ class Settings:
     OSS_ENDPOINT: str = OSS_ENDPOINT
     OSS_URI: str = OSS_URI
 
+    # ImgBB
+    IMGBB_API_KEY: str = IMGBB_API_KEY
+    IMGBB_EXPIRATION: int = IMGBB_EXPIRATION
+
+    # TempFile.org
+    TEMPFILE_ENABLED: bool = TEMPFILE_ENABLED
+    TEMPFILE_EXPIRY_HOURS: int = TEMPFILE_EXPIRY_HOURS
+
+    # 费用保护
+    MAX_TASK_ESTIMATED_USD: float = MAX_TASK_ESTIMATED_USD
+    DAILY_BUDGET_USD: float = DAILY_BUDGET_USD
+    MICROFLOW_MIN_BILLABLE_TOKENS: int = MICROFLOW_MIN_BILLABLE_TOKENS
+
     # 存储路径配置
     STORAGE_BUCKET: str = os.getenv("STORAGE_BUCKET", "private")
     THUMBNAIL_BUCKET: str = os.getenv("THUMBNAIL_BUCKET", "thumbnails")
@@ -43,8 +71,21 @@ class Settings:
     # 可用模型配置
     MODELS: dict = {
         "seedance-2.0": {
+            "id": VM_SEEDANCE_20_STANDARD,
+            "name": "Seedance 2.0 Standard",
+            "available": bool(SEEDANCE20_URL and SEEDANCE20_KEY != "[ENCRYPTION_KEY]" and VM_SEEDANCE_20_STANDARD),
+            "supports": [
+                "text", "first_frame", "last_frame",
+                "reference_image", "reference_video", "reference_audio",
+            ],
+            "ratios": ["16:9", "9:16", "1:1", "21:9", "4:3", "3:4"],
+            "durations": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+            "has_audio": True,
+            "resolutions": ["480p", "720p", "1080p"],
+        },
+        "seedance-2.0-fast": {
             "id": VM_SEEDANCE_20,
-            "name": "Seedance 2.0",
+            "name": "Seedance 2.0 Fast",
             "available": bool(SEEDANCE20_URL and SEEDANCE20_KEY != "[ENCRYPTION_KEY]" and VM_SEEDANCE_20),
             "supports": [
                 "text", "first_frame", "last_frame",
@@ -53,13 +94,14 @@ class Settings:
             "ratios": ["16:9", "9:16", "1:1", "21:9", "4:3", "3:4"],
             "durations": [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
             "has_audio": True,
-            "resolutions": ["720p"],
+            "resolutions": ["480p", "720p"],
         },
     }
 
     # 全局并发限制
     MODEL_CONCURRENCY_LIMITS: dict = {
         "seedance-2.0": int(os.getenv("LIMIT_SEEDANCE_20", "10")),
+        "seedance-2.0-fast": int(os.getenv("LIMIT_SEEDANCE_20", "10")),
     }
 
 
@@ -67,6 +109,10 @@ class Settings:
     def OSS_ENABLED(self) -> bool:
         """是否已配置阿里云 OSS（三个核心字段均非空时视为已配置）"""
         return bool(self.OSS_KEY_ID and self.OSS_ACCESSKEY and self.OSS_BUCKET_NAME)
+
+    @property
+    def IMGBB_ENABLED(self) -> bool:
+        return bool(self.IMGBB_API_KEY)
 
 
 settings = Settings()

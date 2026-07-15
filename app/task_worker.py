@@ -15,6 +15,7 @@ from app.database import (
     update_conversation,
     update_generated_media_by_task,
     add_to_media_library,
+    claim_task_finalization,
 )
 from app.oss_client import save_local_file
 from app.volcano_api import volcano_api
@@ -65,11 +66,15 @@ async def _process_task(task: dict) -> None:
         new_status = volcano_result.get("status", "running")
 
         if new_status == "succeeded":
-            content = volcano_result.get("content", {})
-            video_url = content.get("video_url", "")
+            video_url = volcano_api.extract_video_url(volcano_result)
 
             if not video_url:
                 await update_task_status(task_id, "failed", error_message="火山返回视频URL为空")
+                return
+
+            finalization_lock = await claim_task_finalization(task_id)
+            if not finalization_lock:
+                logger.debug("[worker] task_id=%s 的转存权已被其他进程领取", task_id)
                 return
 
             try:
