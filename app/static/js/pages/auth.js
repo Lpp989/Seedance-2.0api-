@@ -1,5 +1,5 @@
 /**
- * auth.js — 无认证模式（开源版）
+ * auth.js — 本地无认证模式
  * 直接以本地用户身份初始化，无需登录，打开即用
  */
 window.AppModules = window.AppModules || {};

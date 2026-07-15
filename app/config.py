@@ -1,6 +1,6 @@
 import os
 
-# ==================== 开源版配置模版 (可在此修改或通过环境变量覆盖) ====================
+# ==================== 配置模板（可在此修改或通过环境变量覆盖）====================
 
 OSS_KEY_ID = os.getenv("OSS_KEY_ID", "")  # 阿里云 OSS KEY_ID
 OSS_ACCESSKEY = os.getenv("OSS_ACCESSKEY", "")  # 阿里云 OSS ACCESSKEY

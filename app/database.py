@@ -1,5 +1,5 @@
 """
-SQLite3 数据库模块 — 替代 Supabase 客户端的本地轻量数据库层
+SQLite3 数据库模块 — 本地轻量数据持久层
 """
 
 import json

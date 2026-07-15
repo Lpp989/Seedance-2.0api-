@@ -1,7 +1,7 @@
 [project]
-name = "seedance2-0-api-web-lite"
+name = "seedance-2-0-api-web"
 version = "0.2.0"
-description = "Seedance 2.0 AI 视频生成工作台（开源版，SQLite3 + 阿里云 OSS）"
+description = "Seedance 2.0 AI 视频生成工作台（SQLite3 + 可选云存储）"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

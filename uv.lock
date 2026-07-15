@@ -746,7 +746,7 @@ wheels = [
 ]
 
 [[package]]
-name = "seedance2-0-api-web-lite"
+name = "seedance-2-0-api-web"
 version = "0.2.0"
 source = { virtual = "." }
 dependencies = [
@@ -756,6 +756,7 @@ dependencies = [
     { name = "jinja2" },
     { name = "oss2" },
     { name = "pillow" },
+    { name = "pydantic" },
     { name = "python-dotenv" },
     { name = "python-multipart" },
     { name = "uvicorn", extra = ["standard"] },
@@ -769,6 +770,7 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "oss2", specifier = ">=2.19.1" },
     { name = "pillow", specifier = ">=12.2.0" },
+    { name = "pydantic", specifier = ">=2.10.4" },
     { name = "python-dotenv", specifier = ">=1.2.2" },
     { name = "python-multipart", specifier = ">=0.0.25" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.44.0" },

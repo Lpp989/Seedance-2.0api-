@@ -1,166 +1,162 @@
-# Seedance 2.0 AI Video Generation Workbench (Lite Open Source)
+# Seedance 2.0 AI Video Generation Workbench
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.135.3-teal.svg?style=flat&logo=fastapi)](https://fastapi.tiangolo.com)
 [![Python](https://img.shields.io/badge/Python-3.12+-blue.svg?style=flat&logo=python)](https://www.python.org)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-[中文版](./README_CN.md) | **English Version**
+[中文版](./README_CN.md) | **English**
 
-A private-deployable, lightweight AI video generation workbench built on **Seedance 2.0**. This Lite open-source version uses local **SQLite3** for data persistence and supports multi-modal reference inputs with zero mandatory cloud dependencies. OSS is optional — reference images work out of the box without any cloud storage.
+A self-hosted, single-user Seedance 2.0 video generation workbench built with FastAPI, SQLite, and a lightweight web frontend. It combines conversational creation, multimodal references, asynchronous task management, cost safeguards, and a unified media library.
 
----
+## Features
 
-## Lite vs Pro
+- Switch between Seedance 2.0 Standard and Fast models.
+- Text-to-video with first frame, last frame, image, video, and audio references.
+- Six aspect ratios, durations from 4 to 15 seconds, and model-specific resolution options.
+- Conversation workflow with create, rename, delete, history loading, and attachment reuse.
+- Background polling with recovery of active tasks after a service restart.
+- Task history with status tracking, cancellation, playback, and downloads.
+- Unified media library for uploaded and generated images, videos, and audio, including filters, preview, download, deletion, and pagination.
+- Automatic video metadata and thumbnail extraction; browser-side FFmpeg support for reference media processing.
+- Token and USD cost estimates before submission, plus per-task and daily budget limits.
+- Diagnostics page for API, model, storage, and cost-protection configuration.
+- No login dependency; SQLite stores conversations, tasks, and media metadata locally.
 
-| Feature | Lite (Open Source) | Pro |
-|---------|:-----------------:|:---:|
-| Seedance 2.0 video generation | ✅ | ✅ |
-| Conversation-based workflow | ✅ | ✅ |
-| Media library | ✅ | ✅ |
-| Local SQLite storage | ✅ | ✅ |
-| OSS-free local mode (reference images) | ✅ | ✅ |
-| Reference video / reference audio | Requires OSS | ✅ |
-| Multi-user / Workspaces | ❌ | ✅ |
-| User quota management | ❌ | ✅ |
-| Supabase cloud database | ❌ | ✅ |
-| ByteDance real-person asset library | ❌ | ✅ |
-| REST API access | ❌ | ✅ |
+## Storage Modes
 
-> Need the Pro version (multi-user, quota management, Supabase)? Contact: giordanoshai@gmail.com
----
-## deamon
->Lite:https://sd-lite.smartled.cc    non-api
->Pro:https://sd.xinrentong.com       with seedance api
+| Setup | Image references | Video/audio references | Generated results |
+|---|:---:|:---:|---|
+| Alibaba Cloud OSS configured | OSS | OSS | Downloaded locally and registered in the media library |
+| No OSS, ImgBB/TempFile enabled | Temporary ImgBB URL | Temporary TempFile.org URL | Downloaded locally and registered in the media library |
+| Local only | Base64 image | Unavailable | Downloaded locally and registered in the media library |
 
----
-## 📸 Screenshots
+Temporary hosting is used only to make reference assets reachable by the upstream generation service. Choose third-party storage according to the privacy requirements of your media.
 
-### Lite Version
+## Screenshots
 
-#### Main Interface
-![Main Interface](screenshot/main.png)
+![Main interface](screenshot/main.png)
 
-#### Conversations & History
-![History](screenshot/history.png)
+![Task history](screenshot/history.png)
 
-#### Media Library
-![Media Library](screenshot/media.png)
+![Media library](screenshot/media.png)
 
-### Pro Version Preview
+## Quick Start
 
-#### Home
-![Pro Home](screenshot/pro_home.png)
+### Requirements
 
-#### Media Library
-![Pro Media Library](screenshot/pro_medialib.png)
-
-#### User Management
-![Pro User Management](screenshot/pro_user.png)
-
-#### Admin Panel
-![Pro Admin Panel](screenshot/pro_admin.png)
-
----
-
-## ✨ Features
-
-- 🚀 **Model Support**: Full support for Seedance 2.0 multi-modal protocols (image, video, audio references).
-- 💾 **Local Storage**: Lightweight SQLite3 database — no complex infrastructure required.
-- ☁️ **OSS Optional**: Without OSS, the app automatically switches to local mode — reference images are sent as base64 directly to the API. Zero barrier to getting started.
-- 🖼️ **Auto Preview**: Automatically extracts keyframes and generates thumbnails for all generated videos.
-- 🔄 **Async Processing**: Built-in background worker polls task status and saves results to local storage.
-- ⚡ **Lightweight**: Single-user mode, no login required, ready out of the box.
-
----
-
-## 🛠️ Installation & Deployment
-
-### 1. Prerequisites
 - Python 3.12+
-- **FFmpeg** installed and added to your system PATH (required for video metadata and thumbnail extraction).
+- [uv](https://docs.astral.sh/uv/) recommended
+- FFmpeg for server-side video metadata and thumbnail extraction
 
-### 2. Clone the Repository
+### Install
+
 ```bash
-git clone https://github.com/your-username/seedance2.0_api_web_Lite.git
-cd seedance2.0_api_web_Lite
+git clone https://github.com/Lpp989/Seedance-2.0api-.git
+cd Seedance-2.0api-
+uv sync
 ```
 
-### 3. Create Virtual Environment & Install Dependencies
+Alternatively, use a virtual environment and pip:
+
 ```bash
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-# macOS / Linux
-source .venv/bin/activate
-
-pip install aiosqlite fastapi httpx jinja2 oss2 pillow pydantic python-dotenv python-multipart uvicorn[standard]
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -e .
 ```
 
-### 4. Configure .env
+### Configure
 
-Copy `.env.example` to `.env` and fill in the required fields:
+Copy `.env.example` to `.env`:
 
 ```bash
-# Required: Volcengine API Key
-SEEDANCE20_KEY=Your_Seedance2.0_Key
+# Windows PowerShell
+Copy-Item .env.example .env
 
-# Optional: Alibaba Cloud OSS (leave empty to use local mode)
+# macOS/Linux
+cp .env.example .env
+```
+
+At minimum, configure the Seedance gateway key:
+
+```dotenv
+SEEDANCE20_KEY=your_key
+SEEDANCE20_URL=https://gateway.microflow.ai
+VM_SEEDANCE_20=doubao-seedance-2-0-fast-260128
+VM_SEEDANCE_20_STANDARD=doubao-seedance-2-0-260128
+```
+
+Optional settings:
+
+```dotenv
+# Alibaba Cloud OSS
 OSS_KEY_ID=
 OSS_ACCESSKEY=
 OSS_BUCKET_NAME=
+OSS_ENDPOINT=oss-cn-shanghai.aliyuncs.com
+OSS_URI=your-bucket.oss-cn-shanghai.aliyuncs.com
+
+# Temporary reference hosting when OSS is unavailable
+IMGBB_API_KEY=
+IMGBB_EXPIRATION=3600
+TEMPFILE_ENABLED=true
+TEMPFILE_EXPIRY_HOURS=6
+
+# Cost safeguards; set either value to 0 to disable that limit
+MAX_TASK_ESTIMATED_USD=12.00
+DAILY_BUDGET_USD=30.00
+MICROFLOW_MIN_BILLABLE_TOKENS=0
+
+# Concurrency and local paths
+LIMIT_SEEDANCE_20=10
+SQLITE_DB_PATH=data/app.db
+OUTPUT_DIR=outputs
 ```
 
-#### Two Operating Modes
+After startup, the Diagnostics page can verify or update the Seedance connection settings.
 
-| Mode | Trigger | Reference Image | Reference Video | Reference Audio |
-|------|---------|:--------------:|:---------------:|:---------------:|
-| **Local mode** (default) | Leave OSS fields empty | ✅ sent as base64 | ❌ | ❌ |
-| **OSS mode** | Fill in OSS_KEY_ID / OSS_ACCESSKEY / OSS_BUCKET_NAME | ✅ | ✅ | ✅ |
-
-> Modes are detected automatically — no manual switch needed.
-
----
-
-## 🚀 Running the App
+### Run
 
 ```bash
-python main.py
-# or
-uvicorn main:app --host 127.0.0.1 --port 8001 --reload
+uv run python main.py
 ```
 
-Default URL: `http://127.0.0.1:8001`
+Or:
 
----
+```bash
+uv run uvicorn main:app --host 127.0.0.1 --port 8001 --reload
+```
 
-## 📁 Project Structure
+Open `http://127.0.0.1:8001`. FastAPI documentation is available at `http://127.0.0.1:8001/docs`.
+
+## Tests
+
+```bash
+$env:PYTHONPATH='.'; uv run --with pytest pytest -q  # Windows PowerShell
+PYTHONPATH=. uv run --with pytest pytest -q          # macOS/Linux
+```
+
+## Project Structure
 
 ```text
-├── app/
-│   ├── routers/          # API Routes (task creation, status query, media lib)
-│   ├── static/           # Frontend UI (HTML/JS/CSS)
-│   ├── template/         # Jinja2 Templates
-│   ├── config.py         # Config module (auto OSS_ENABLED detection)
-│   ├── database.py       # SQLite3 interactions
-│   ├── oss_client.py     # Dual-mode storage (OSS / local + base64)
-│   ├── task_worker.py    # Background polling worker
-│   └── volcano_api.py    # Volcengine API wrapper
-├── data/                 # SQLite database
-├── outputs/              # Local videos, thumbnails, and uploaded assets
-├── screenshot/           # UI screenshots
-├── main.py               # Entry point
-└── .env.example          # Configuration template
+app/
+├── routers/          # Page, conversation, task, media, and config APIs
+├── static/           # Frontend CSS, JavaScript, and browser FFmpeg
+├── template/         # Jinja2 page templates
+├── config.py         # Environment settings and model capabilities
+├── costs.py          # Token cost estimation
+├── database.py       # SQLite data access
+├── oss_client.py     # OSS, local, and temporary-hosting adapters
+├── task_worker.py    # Background task recovery and polling
+└── volcano_api.py    # Seedance gateway client
+tests/                # Storage, API, and task-safety tests
+main.py               # FastAPI application entry point
 ```
 
----
+Runtime data is stored under `data/` and `outputs/` by default. `.env`, databases, logs, and generated files are excluded through `.gitignore`.
 
-## 🤝 Contribution & Feedback
+## Important Notes
 
-If you find this project helpful, please give it a Star or submit a Pull Request.
-
----
-
-## ⚠️ Disclaimer
-
-This project is developed based on Volcengine and Seedance APIs. All generative rights belong to the respective creators. Please comply with relevant laws and platform terms during use.
+- The project is designed for local, single-user use and does not include authentication, user isolation, or public deployment hardening.
+- Add authentication, HTTPS, access controls, and rate limiting before exposing it to the internet.
+- Cost estimates are informational; the upstream provider's final bill takes precedence.
+- Follow the terms and applicable laws for all models, storage services, and generated content you use.

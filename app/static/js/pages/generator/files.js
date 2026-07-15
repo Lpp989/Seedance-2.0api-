@@ -357,7 +357,7 @@ window.AppModules.generator_files = {
         async uploadToStorage(file) {
             if (!file) return null;
             const ts = Date.now();
-            // 某些存储服务（如 Supabase 所用的 S3 后端）在特定环境下对非 ASCII（如中文字符）的文件名支持较差，
+            // 某些对象存储服务在特定环境下对非 ASCII（如中文字符）的文件名支持较差，
             // 容易导致签名、下载或检索时出现 "Invalid key" 错误。
             // 这里我们对 storage 路径下的文件名进行简单的脱敏处理（仅保留 ASCII 可打印字符），
             // 具体的展示名称可以在媒体库记录中使用原始名称。

@@ -32,25 +32,6 @@ window.AppModules.generator = {
                     durations: [5, 10, 15],
                     has_audio: false,
                 },
-                'seedance-1.5-pro': {
-                    id: 'doubao-seedance-1-5-pro-251215',
-                    name: 'Seedance 1.5 Pro',
-                    available: true,
-                    supports: ['text', 'first_frame', 'last_frame'],
-                    ratios: ['16:9', '9:16', '3:2', '2:3', '1:1', 'adaptive'],
-                    durations: [5, 10],
-                    has_audio: true,
-                    resolutions: ['480p', '720p', '1080p'],
-                },
-                'seedance-lite': {
-                    id: 'doubao-seedance-1-0-lite-i2v-250428',
-                    name: 'Seedance Lite (参考图)',
-                    available: true,
-                    supports: ['text', 'reference_image'],
-                    ratios: ['16:9', '9:16', '1:1'],
-                    durations: [5, 10],
-                    has_audio: false,
-                },
             },
         };
 
