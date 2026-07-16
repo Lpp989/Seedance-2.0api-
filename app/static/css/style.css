@@ -340,6 +340,30 @@
     color-scheme: dark;
 }
 
+/* 媒体缩略图始终保留原始色彩；主题仅调整卡片，不处理图片本身。 */
+.media-thumbnail-media {
+    opacity: 1;
+    filter: none;
+    mix-blend-mode: normal;
+}
+
+.media-thumbnail-overlay {
+    pointer-events: none;
+    background: transparent;
+}
+
+.group:hover .media-thumbnail-overlay {
+    background: rgba(0, 0, 0, 0.12);
+}
+
+.light-mode .media-thumbnail-overlay {
+    background: transparent !important;
+}
+
+.light-mode .group:hover .media-thumbnail-overlay {
+    background: rgba(15, 23, 42, 0.08) !important;
+}
+
 /* ==================== 个人创作首页 ==================== */
 .home-shell {
     --home-page-bg: #080a18;
