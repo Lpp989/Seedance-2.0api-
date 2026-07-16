@@ -47,10 +47,10 @@
                                         <div class="group relative flex flex-col bg-surface-container rounded-xl overflow-hidden transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_20px_40px_-12px_rgba(192,193,255,0.1)]">
                                             <div class="relative aspect-video overflow-hidden">
                                                 <template x-if="media.file_type === 'image'">
-                                                    <img :src="media.thumbnail_signed_url || media.signed_url" :alt="media.name" class="w-full h-full object-cover" loading="lazy" />
+                                                    <img :src="media.thumbnail_signed_url || media.signed_url" :alt="media.name" class="media-thumbnail-media w-full h-full object-cover" loading="lazy" />
                                                 </template>
                                                 <template x-if="media.file_type === 'video'">
-                                                    <video :src="media.signed_url" :poster="media.thumbnail_signed_url" class="w-full h-full object-cover" muted preload="metadata"></video>
+                                                    <video :src="media.signed_url" :poster="media.thumbnail_signed_url" class="media-thumbnail-media w-full h-full object-cover" muted preload="metadata"></video>
                                                 </template>
                                                 <template x-if="media.file_type === 'audio'">
                                                     <div class="w-full h-full bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex flex-col items-center justify-center gap-3">
@@ -58,7 +58,7 @@
                                                         <audio :src="media.signed_url" controls preload="none" class="w-[85%] h-10"></audio>
                                                     </div>
                                                 </template>
-                                                <div class="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors"></div>
+                                                <div class="media-thumbnail-overlay absolute inset-0 transition-colors"></div>
 
                                                 <div class="absolute top-3 left-3 flex gap-2">
                                                     <span x-show="media.file_type === 'video'" class="bg-black/60 backdrop-blur-md text-primary text-[10px] font-label font-bold px-2 py-0.5 rounded-sm tracking-widest" x-text="formatMediaResolution(media)"></span>

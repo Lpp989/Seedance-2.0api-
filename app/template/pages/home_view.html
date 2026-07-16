@@ -1,163 +1,260 @@
 <template x-if="currentView === 'landing'">
-    <div class="fixed inset-0 z-[100] overflow-y-auto bg-[#060914] text-indigo-50">
-        <div class="pointer-events-none fixed inset-0 overflow-hidden">
-            <div class="absolute -left-40 -top-40 h-[32rem] w-[32rem] rounded-full bg-indigo-600/10 blur-[120px]"></div>
-            <div class="absolute -right-48 top-1/4 h-[36rem] w-[36rem] rounded-full bg-violet-600/10 blur-[140px]"></div>
-            <div class="absolute inset-0 opacity-[0.035]" style="background-image: linear-gradient(rgba(199,210,254,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(199,210,254,.5) 1px, transparent 1px); background-size: 72px 72px;"></div>
-        </div>
+    <div class="home-shell" :data-home-theme="themeMode">
+        <div class="home-grid" aria-hidden="true"></div>
 
-        <header class="relative z-10 mx-auto flex h-20 max-w-[1440px] items-center justify-between px-6 lg:px-10">
-            <button @click="returnToLanding()" class="flex items-center gap-3 text-left">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-300/20 bg-indigo-500/10 text-indigo-200">
-                    <span class="material-symbols-outlined">movie_filter</span>
-                </span>
+        <template x-if="themeMode === 'light'">
+            <div>
+                <img src="/static/assets/home/decor-studio-light.webp" alt="" aria-hidden="true"
+                    class="home-decor home-decor-studio home-decor-light" draggable="false">
+                <img src="/static/assets/home/decor-leaf-light.webp" alt="" aria-hidden="true"
+                    class="home-decor home-decor-leaf home-decor-light" draggable="false">
+            </div>
+        </template>
+        <template x-if="themeMode === 'dark'">
+            <div>
+                <img src="/static/assets/home/decor-studio-dark.webp" alt="" aria-hidden="true"
+                    class="home-decor home-decor-studio home-decor-dark" draggable="false">
+                <img src="/static/assets/home/decor-leaf-dark.webp" alt="" aria-hidden="true"
+                    class="home-decor home-decor-leaf home-decor-dark" draggable="false">
+            </div>
+        </template>
+
+        <header class="home-nav" aria-label="首页导航">
+            <button @click="returnToLanding()" class="home-brand" aria-label="返回首页">
+                <span class="home-brand-mark"><span class="material-symbols-outlined">movie_filter</span></span>
                 <span>
-                    <span class="block font-headline text-lg font-extrabold tracking-tight">Seedance 2.0</span>
-                    <span class="block font-label text-[8px] uppercase tracking-[0.25em] text-slate-500">AI Video Workbench</span>
+                    <span class="home-brand-name">Seedance 2.0</span>
+                    <span class="home-brand-subtitle">AI Video Workbench</span>
                 </span>
             </button>
 
-            <nav class="hidden items-center gap-8 text-xs text-slate-400 md:flex">
-                <a href="#capabilities" class="hover:text-indigo-200 transition-colors">核心能力</a>
-                <a href="#works" class="hover:text-indigo-200 transition-colors">最近作品</a>
-                <button @click="enterWorkspace('diagnostics'); loadDiagnostics()" class="hover:text-indigo-200 transition-colors">系统状态</button>
+            <nav class="home-nav-links" aria-label="主要导航">
+                <button class="is-active" aria-current="page">首页</button>
+                <button @click="enterWorkspace('generator')">创作</button>
+                <button @click="enterWorkspace('media')">作品</button>
+                <button @click="enterWorkspace('history')">任务</button>
             </nav>
 
-            <div class="flex items-center gap-2">
-                <button @click="toggleTheme()"
+            <div class="home-nav-actions">
+                <button @click="toggleTheme()" class="home-icon-button theme-toggle"
                     :aria-label="themeMode === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
-                    :title="themeMode === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
-                    class="theme-toggle flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 hover:border-indigo-300/30 hover:text-indigo-200 transition-all">
-                    <span class="material-symbols-outlined text-lg" x-text="themeMode === 'dark' ? 'light_mode' : 'dark_mode'"></span>
+                    :title="themeMode === 'dark' ? '切换到白天模式' : '切换到黑夜模式'">
+                    <span class="material-symbols-outlined" x-text="themeMode === 'dark' ? 'light_mode' : 'dark_mode'"></span>
                 </button>
-                <button @click="enterWorkspace()" class="group inline-flex items-center gap-2 rounded-xl border border-indigo-300/20 bg-indigo-500/10 px-4 py-2.5 text-xs font-bold text-indigo-100 hover:border-indigo-300/40 hover:bg-indigo-500/20 transition-all">
-                    进入工作台
-                    <span class="material-symbols-outlined text-base transition-transform group-hover:translate-x-0.5">arrow_forward</span>
+                <button @click="enterWorkspace('generator')" class="home-workspace-button">
+                    <span>进入工作台</span>
+                    <span class="material-symbols-outlined">arrow_forward</span>
                 </button>
             </div>
         </header>
 
-        <main class="relative z-10">
-            <section class="mx-auto grid min-h-[calc(100vh-5rem)] max-w-[1440px] items-center gap-12 px-6 py-14 lg:grid-cols-[0.9fr_1.1fr] lg:px-10 lg:py-20">
-                <div class="max-w-2xl">
-                    <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-400/15 bg-emerald-400/5 px-3 py-1.5">
-                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.8)]"></span>
-                        <span class="font-label text-[9px] uppercase tracking-[0.18em] text-emerald-300">Seedance 服务已就绪</span>
+        <main class="home-main">
+            <section class="home-hero" aria-labelledby="home-title">
+                <div class="home-intro fade-in-up">
+                    <div class="home-eyebrow">
+                        <span class="material-symbols-outlined">person</span>
+                        个人 AI 视频创作空间
                     </div>
-                    <h1 class="font-headline text-5xl font-extrabold leading-[1.06] tracking-[-0.04em] text-white sm:text-6xl xl:text-7xl">
-                        让每一个想法<br>
-                        <span class="bg-gradient-to-r from-indigo-300 via-violet-300 to-indigo-100 bg-clip-text text-transparent">成为一段电影</span>
+                    <h1 id="home-title" class="home-title">
+                        <span>让每一个想法</span>
+                        <span class="home-title-gradient">成为一段影像</span>
                     </h1>
-                    <p class="mt-7 max-w-xl text-base leading-8 text-slate-400">从一句描述到完整视频。结合图片、视频与音频参考，在一个专注的创作空间里完成构思、生成和管理。</p>
+                    <p class="home-description">我的 AI 视频创作空间，用来记录灵感、生成视频和整理作品。</p>
 
-                    <div class="mt-9 flex flex-wrap items-center gap-3">
-                        <button @click="enterWorkspace()" class="group inline-flex items-center gap-3 rounded-xl bg-indigo-500 px-6 py-3.5 text-sm font-bold text-white shadow-[0_18px_50px_-18px_rgba(99,102,241,.9)] hover:-translate-y-0.5 hover:bg-indigo-400 transition-all">
+                    <div class="home-cta-row">
+                        <button @click="enterWorkspace('generator')" class="home-button home-button-primary">
                             <span class="material-symbols-outlined">auto_awesome</span>
                             开始创作
-                            <span class="material-symbols-outlined text-lg transition-transform group-hover:translate-x-1">arrow_forward</span>
                         </button>
-                        <button @click="enterWorkspace('media')" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3.5 text-sm text-slate-300 hover:border-indigo-300/25 hover:bg-white/[0.06] hover:text-indigo-100 transition-all">
-                            <span class="material-symbols-outlined text-lg">video_library</span>
-                            浏览媒体库
+                        <button @click="enterWorkspace('media')" class="home-button home-button-secondary">
+                            <span class="material-symbols-outlined">video_library</span>
+                            查看作品
                         </button>
                     </div>
 
-                    <div class="mt-12 flex items-center gap-8 border-t border-white/[0.06] pt-6">
-                        <div><p class="text-2xl font-bold text-white" x-text="landingStats.succeeded"></p><p class="mt-1 text-[10px] text-slate-600">已生成视频</p></div>
-                        <div class="h-8 w-px bg-white/[0.06]"></div>
-                        <div><p class="text-2xl font-bold text-white" x-text="landingStats.total"></p><p class="mt-1 text-[10px] text-slate-600">历史任务</p></div>
-                        <div class="h-8 w-px bg-white/[0.06]"></div>
-                        <div><p class="text-2xl font-bold" :class="landingStats.processing ? 'text-amber-300' : 'text-emerald-300'" x-text="landingStats.processing"></p><p class="mt-1 text-[10px] text-slate-600">正在处理</p></div>
+                    <div class="home-stats" aria-label="个人创作数据">
+                        <span><span class="material-symbols-outlined">work</span>作品 <b x-text="landingStats.succeeded"></b></span>
+                        <i>·</i>
+                        <span>历史任务 <b x-text="landingStats.total"></b></span>
+                        <i>·</i>
+                        <span>处理中 <b x-text="landingStats.processing"></b></span>
                     </div>
                 </div>
 
-                <div class="relative mx-auto w-full max-w-3xl lg:mx-0">
-                    <div class="absolute -inset-8 rounded-full bg-indigo-500/10 blur-3xl"></div>
-                    <div class="relative overflow-hidden rounded-2xl border border-indigo-300/15 bg-[#0c1222]/95 p-3 shadow-[0_36px_100px_-35px_rgba(0,0,0,.9)] backdrop-blur-xl">
-                        <div class="flex items-center justify-between border-b border-white/[0.06] px-3 pb-3">
-                            <div class="flex gap-1.5"><span class="h-2 w-2 rounded-full bg-slate-700"></span><span class="h-2 w-2 rounded-full bg-slate-700"></span><span class="h-2 w-2 rounded-full bg-slate-700"></span></div>
-                            <span class="font-label text-[8px] uppercase tracking-[0.2em] text-slate-600">Creative workspace preview</span>
-                            <span class="flex items-center gap-1 text-[8px] text-emerald-400"><span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> ONLINE</span>
-                        </div>
-                        <div class="grid min-h-[460px] grid-cols-[104px_1fr] overflow-hidden rounded-xl bg-[#090e1c] sm:grid-cols-[132px_1fr]">
-                            <div class="border-r border-white/[0.05] p-3">
-                                <div class="mb-5 h-6 w-20 rounded bg-indigo-300/10"></div>
-                                <template x-for="item in ['首页', '视频生成', '媒体库', '任务历史']" :key="item">
-                                    <div class="mb-2 flex items-center gap-2 rounded-lg px-2 py-2" :class="item === '视频生成' ? 'bg-indigo-500/15 text-indigo-200' : 'text-slate-600'">
-                                        <span class="h-3 w-3 rounded-sm border border-current opacity-60"></span><span class="text-[8px]" x-text="item"></span>
-                                    </div>
+                <section class="home-quick-panel fade-in-up" aria-labelledby="quick-create-title">
+                    <div class="home-section-heading">
+                        <h2 id="quick-create-title"><span class="material-symbols-outlined">auto_awesome</span>快速创作</h2>
+                        <button @click="promptText = ''" :disabled="!promptText" class="home-clear-button">
+                            <span class="material-symbols-outlined">ink_eraser</span>清空内容
+                        </button>
+                    </div>
+
+                    <div class="home-prompt-field">
+                        <textarea x-model="promptText" maxlength="600" rows="3"
+                            @keydown.enter.meta.prevent="submitFromLanding()"
+                            @keydown.enter.ctrl.prevent="submitFromLanding()"
+                            placeholder="一艘银色飞船穿越紫色星云，镜头缓慢向前推进……"
+                            aria-label="视频提示词"></textarea>
+                        <span class="home-character-count" x-text="`${promptText.length}/600`"></span>
+                    </div>
+
+                    <label class="home-upload-field">
+                        <input type="file" accept="image/*" class="sr-only" @change="handleFileSelect($event)">
+                        <span class="home-upload-icon">
+                            <template x-if="attachments.length && attachments[0].preview">
+                                <img :src="attachments[0].preview" alt="">
+                            </template>
+                            <template x-if="!attachments.length || !attachments[0].preview">
+                                <span class="material-symbols-outlined">image</span>
+                            </template>
+                        </span>
+                        <span class="home-upload-copy">
+                            <b x-text="attachments.length ? `已添加 ${attachments.length} 个参考文件` : '上传参考图（可选）'"></b>
+                            <small>支持 JPG / PNG，单张最多 5MB</small>
+                        </span>
+                        <span class="home-upload-action"><span class="material-symbols-outlined">add</span>添加参考</span>
+                    </label>
+
+                    <div class="home-parameters">
+                        <label>
+                            <span class="sr-only">模型</span>
+                            <select x-model="selectedModel" @change="normalizeParamsForModel(selectedModel)">
+                                <template x-for="(model, key) in models" :key="key">
+                                    <option :value="key" x-text="model.name"></option>
                                 </template>
-                            </div>
-                            <div class="p-4 sm:p-6">
-                                <div class="flex items-center justify-between"><div><div class="h-2 w-14 rounded bg-indigo-200/20"></div><div class="mt-2 h-1.5 w-24 rounded bg-slate-700/60"></div></div><div class="rounded-md border border-white/10 px-2 py-1 text-[7px] text-indigo-300">Seedance 2.0 Standard</div></div>
-                                <div class="mt-6 rounded-xl border border-indigo-300/10 bg-indigo-500/[0.04] p-4">
-                                    <div class="text-[8px] text-indigo-200">描述你想生成的视频...</div>
-                                    <div class="mt-3 h-16 rounded-lg border border-white/[0.06] bg-black/20"></div>
-                                    <div class="mt-3 flex justify-between"><span class="rounded-md border border-white/10 px-2 py-1 text-[7px] text-slate-500">＋ 添加参考</span><span class="rounded-md bg-indigo-500 px-3 py-1 text-[7px] text-white">开始生成</span></div>
-                                </div>
-                                <div class="mt-5 grid grid-cols-3 gap-2">
-                                    <template x-for="index in 3" :key="index">
-                                        <div class="overflow-hidden rounded-lg border border-white/[0.06] bg-slate-900">
-                                            <div class="aspect-video bg-gradient-to-br" :class="index === 1 ? 'from-indigo-950 to-violet-700/40' : (index === 2 ? 'from-cyan-950 to-indigo-800/30' : 'from-slate-800 to-amber-900/30')"></div>
-                                            <div class="p-2"><div class="h-1.5 w-12 rounded bg-slate-600/60"></div><div class="mt-1.5 h-1 w-8 rounded bg-slate-800"></div></div>
-                                        </div>
-                                    </template>
-                                </div>
-                                <div class="mt-5 grid grid-cols-3 gap-2">
-                                    <div class="rounded-lg border border-white/[0.05] bg-white/[0.02] p-3"><p class="text-base font-bold text-indigo-100" x-text="landingStats.total"></p><p class="text-[7px] text-slate-600">任务</p></div>
-                                    <div class="rounded-lg border border-white/[0.05] bg-white/[0.02] p-3"><p class="text-base font-bold text-emerald-300" x-text="landingStats.succeeded"></p><p class="text-[7px] text-slate-600">成功</p></div>
-                                    <div class="rounded-lg border border-white/[0.05] bg-white/[0.02] p-3"><p class="text-base font-bold text-amber-300" x-text="landingStats.processing"></p><p class="text-[7px] text-slate-600">处理中</p></div>
-                                </div>
-                            </div>
-                        </div>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="sr-only">视频比例</span>
+                            <select x-model="params.ratio">
+                                <template x-for="ratio in currentModelConfig?.ratios || ['16:9']" :key="ratio">
+                                    <option :value="ratio" x-text="ratio"></option>
+                                </template>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="sr-only">清晰度</span>
+                            <select x-model="params.resolution">
+                                <option value="720p">720P</option>
+                                <option value="1080p">1080P</option>
+                            </select>
+                        </label>
+                        <label>
+                            <span class="sr-only">视频时长</span>
+                            <select x-model.number="params.duration">
+                                <template x-for="duration in currentModelConfig?.durations || [5]" :key="duration">
+                                    <option :value="duration" x-text="`${duration} 秒`"></option>
+                                </template>
+                            </select>
+                        </label>
+                        <button @click="submitFromLanding()"
+                            :disabled="generating || !currentModelCapacity.available || ((!promptText || !promptText.trim()) && attachments.length === 0 && !firstFrame && !lastFrame)"
+                            class="home-generate-button">
+                            <span x-text="generating ? '提交中…' : '开始生成'"></span>
+                            <span class="material-symbols-outlined" :class="generating ? 'animate-spin' : ''"
+                                x-text="generating ? 'progress_activity' : 'auto_awesome'"></span>
+                        </button>
                     </div>
-                </div>
-            </section>
 
-            <section id="capabilities" class="border-y border-white/[0.05] bg-white/[0.015]">
-                <div class="mx-auto max-w-[1440px] px-6 py-20 lg:px-10">
-                    <div class="mb-10 max-w-xl"><p class="font-label text-[9px] uppercase tracking-[0.25em] text-indigo-400">Capabilities</p><h2 class="mt-3 font-headline text-3xl font-bold text-white">一个完整的 AI 视频创作空间</h2></div>
-                    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                        <template x-for="feature in [
-                            {icon:'auto_awesome', title:'多模态生成', text:'同时理解文字、图片、视频与音频参考'},
-                            {icon:'tune', title:'精细参数控制', text:'自由调整比例、时长、分辨率与音频'},
-                            {icon:'sync', title:'异步任务管理', text:'后台持续追踪生成状态，不打断创作'},
-                            {icon:'video_library', title:'统一媒体资产', text:'集中预览、播放、下载与管理作品'}
-                        ]" :key="feature.title">
-                            <div class="rounded-2xl border border-white/[0.07] bg-[#0c1222] p-6 hover:-translate-y-1 hover:border-indigo-300/20 transition-all">
-                                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-300"><span class="material-symbols-outlined" x-text="feature.icon"></span></span>
-                                <h3 class="mt-5 text-sm font-bold text-indigo-50" x-text="feature.title"></h3>
-                                <p class="mt-2 text-xs leading-6 text-slate-500" x-text="feature.text"></p>
+                    <div class="home-recent-block">
+                        <div class="home-subheading">
+                            <h3>最近生成</h3>
+                            <button @click="enterWorkspace('history')">查看全部 <span class="material-symbols-outlined">arrow_forward</span></button>
+                        </div>
+                        <div class="home-generation-list" x-show="landingTasks.length">
+                            <template x-for="task in landingTasks.slice(0, 3)" :key="task.id">
+                                <article class="home-generation-card">
+                                    <div class="home-card-cover">
+                                        <template x-if="getLandingMediaForTask(task)?.thumbnail_signed_url">
+                                            <img :src="getLandingMediaForTask(task).thumbnail_signed_url" alt="" loading="lazy"
+                                                @error="$event.target.remove()">
+                                        </template>
+                                        <span class="home-cover-placeholder material-symbols-outlined">movie</span>
+                                        <span class="home-duration" x-text="task.duration ? `00:${String(task.duration).padStart(2, '0')}` : '00:05'"></span>
+                                    </div>
+                                    <div class="home-card-body">
+                                        <div class="home-card-title-row">
+                                            <p x-text="getLandingTaskTitle(task)"></p>
+                                            <button @click="enterWorkspace('history')" title="查看任务详情" aria-label="查看任务详情">
+                                                <span class="material-symbols-outlined">more_horiz</span>
+                                            </button>
+                                        </div>
+                                        <div class="home-card-meta">
+                                            <span x-text="formatDurationFromNow(task.created_at)"></span>
+                                            <span class="home-status" :class="`is-${task.status}`" x-text="getLandingStatusLabel(task.status)"></span>
+                                        </div>
+                                    </div>
+                                </article>
+                            </template>
+                        </div>
+                        <div class="home-inline-empty" x-show="!landingLoading && !landingTasks.length">完成第一次创作后，生成记录会出现在这里。</div>
+                    </div>
+
+                    <div class="home-render-block">
+                        <div class="home-subheading"><h3>当前渲染</h3></div>
+                        <template x-if="getLandingActiveTask()">
+                            <div class="home-render-row">
+                                <div class="home-render-thumb"><span class="material-symbols-outlined">movie_edit</span></div>
+                                <div class="home-render-copy">
+                                    <div><b x-text="getLandingActiveTask().prompt || getLandingActiveTask().snippet || '正在生成视频'"></b><span x-text="`${getLandingProgress(getLandingActiveTask())}%`"></span></div>
+                                    <div class="home-progress-track"><span :style="`width:${getLandingProgress(getLandingActiveTask())}%`"></span></div>
+                                </div>
+                                <span class="home-render-time" x-text="getLandingActiveTask().pollingStatus || '正在处理，请稍候'"></span>
+                                <button @click="cancelLandingTask(getLandingActiveTask().id)" class="home-cancel-button">取消</button>
                             </div>
                         </template>
+                        <div class="home-inline-empty home-render-empty" x-show="!getLandingActiveTask()">当前没有正在处理的任务。</div>
                     </div>
-                </div>
+                </section>
             </section>
 
-            <section id="works" class="mx-auto max-w-[1440px] px-6 py-20 lg:px-10">
-                <div class="flex items-end justify-between gap-6"><div><p class="font-label text-[9px] uppercase tracking-[0.25em] text-indigo-400">Recent works</p><h2 class="mt-3 font-headline text-3xl font-bold text-white">最近生成</h2></div><button @click="enterWorkspace('media')" class="text-xs text-slate-500 hover:text-indigo-200">进入媒体库 →</button></div>
-                <div x-show="landingRecentVideos.length" class="mt-8 grid gap-4 md:grid-cols-3">
+            <section class="home-works-panel" aria-labelledby="recent-works-title">
+                <div class="home-section-heading">
+                    <h2 id="recent-works-title"><span class="material-symbols-outlined">video_library</span>最近作品</h2>
+                    <button @click="enterWorkspace('media')" class="home-all-works">全部作品 <span class="material-symbols-outlined">arrow_forward</span></button>
+                </div>
+
+                <div class="home-works-list" x-show="landingRecentVideos.length">
                     <template x-for="media in landingRecentVideos" :key="media.id">
-                        <button @click="playLandingVideo(media)" class="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0c1222] text-left hover:-translate-y-1 hover:border-indigo-300/25 transition-all">
-                            <div class="relative aspect-video bg-gradient-to-br from-indigo-950 via-slate-900 to-violet-950">
-                                <template x-if="media.thumbnail_signed_url"><img :src="media.thumbnail_signed_url" @error="$event.target.remove()" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"></template>
-                                <span class="absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/45 text-white backdrop-blur"><span class="material-symbols-outlined">play_arrow</span></span>
+                        <article class="home-work-card">
+                            <button @click="playLandingVideo(media)" class="home-work-cover" :aria-label="`播放 ${media.name || '未命名视频'}`">
+                                <template x-if="media.thumbnail_signed_url">
+                                    <img :src="media.thumbnail_signed_url" alt="" loading="lazy" @error="$event.target.remove()">
+                                </template>
+                                <span class="home-cover-placeholder material-symbols-outlined">play_circle</span>
+                                <span class="home-duration" x-text="formatLandingDuration(media)"></span>
+                            </button>
+                            <div class="home-work-info">
+                                <div><p x-text="media.name || '未命名视频'"></p><small x-text="formatDurationFromNow(media.created_at)"></small></div>
+                                <button @click="enterWorkspace('media')" title="在作品库中查看" aria-label="在作品库中查看">
+                                    <span class="material-symbols-outlined">more_horiz</span>
+                                </button>
                             </div>
-                            <div class="p-4"><p class="truncate text-sm font-bold text-indigo-50" x-text="media.name || '未命名视频'"></p><p class="mt-2 text-[10px] text-slate-600" x-text="formatDurationFromNow(media.created_at)"></p></div>
-                        </button>
+                        </article>
                     </template>
                 </div>
-                <div x-show="!landingLoading && !landingRecentVideos.length" class="mt-8 rounded-2xl border border-dashed border-white/10 py-14 text-center text-xs text-slate-600">你的最新作品会展示在这里</div>
-            </section>
-
-            <section class="mx-auto max-w-[1440px] px-6 pb-20 lg:px-10">
-                <div class="relative overflow-hidden rounded-3xl border border-indigo-300/15 bg-gradient-to-r from-indigo-500/10 to-violet-500/5 px-8 py-14 text-center">
-                    <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(99,102,241,.13),transparent_65%)]"></div>
-                    <div class="relative"><h2 class="font-headline text-3xl font-bold text-white">准备好开始创作了吗？</h2><p class="mt-3 text-sm text-slate-400">进入工作台，把下一个画面变成现实。</p><button @click="enterWorkspace()" class="mt-7 inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-400 transition-colors">进入工作台 <span class="material-symbols-outlined text-lg">arrow_forward</span></button></div>
+                <div class="home-works-empty" x-show="!landingLoading && !landingRecentVideos.length">
+                    <span class="material-symbols-outlined">video_library</span>
+                    <p>你的最新作品会展示在这里</p>
                 </div>
             </section>
         </main>
 
-        <footer class="relative z-10 border-t border-white/[0.05] px-6 py-8 text-center font-label text-[9px] uppercase tracking-[0.18em] text-slate-700">Seedance 2.0 · Local AI Video Workbench</footer>
+        <div x-show="confirmModal.show" class="home-confirm" style="display: none;" role="dialog" aria-modal="true">
+            <div class="home-confirm-backdrop"></div>
+            <div class="home-confirm-card">
+                <div class="home-confirm-heading">
+                    <span class="material-symbols-outlined">warning</span>
+                    <h2 x-text="confirmModal.title"></h2>
+                </div>
+                <div class="home-confirm-message" x-html="confirmModal.message"></div>
+                <div class="home-confirm-actions">
+                    <button @click="confirmModal.resolve(false); confirmModal.show = false"
+                        x-text="confirmModal.cancelText || '取消'"></button>
+                    <button class="is-primary" @click="confirmModal.resolve(true); confirmModal.show = false"
+                        x-text="confirmModal.confirmText || '确定'"></button>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
