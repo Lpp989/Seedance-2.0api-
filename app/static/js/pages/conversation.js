@@ -3,7 +3,7 @@ window.AppModules = window.AppModules || {};
 window.AppModules.conversation = {
     data() {
         return {
-            currentView: 'generator',
+            currentView: 'landing',
             selectedModel: 'seedance-2.0',
             models: {
                 'seedance-2.0': {
@@ -58,12 +58,19 @@ window.AppModules.conversation = {
         },
 
         async init() {
+            if (typeof this.initTheme === 'function') {
+                this.initTheme();
+            }
             await this.loadModelsFromBackend();
             if (typeof this.initAuth === 'function') {
                 await this.initAuth();
             }
             if (typeof this.initGenerator === 'function') {
                 await this.initGenerator();
+            }
+            this.currentView = 'landing';
+            if (typeof this.loadLandingOverview === 'function') {
+                await this.loadLandingOverview();
             }
         },
 
