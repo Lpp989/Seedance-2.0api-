@@ -26,6 +26,13 @@
     <link rel="stylesheet" href="/static/css/style.css" />
 
     <script>
+        // 在页面渲染前恢复主题，避免白天模式出现深色闪烁。
+        try {
+            if (localStorage.getItem('seedance_theme') === 'light') {
+                document.documentElement.classList.add('light-mode');
+            }
+        } catch (_) {}
+
         // 后端注入的配置信息
         window.appSettings = {
             STORAGE_BUCKET: "{{ storage_bucket }}",
@@ -33,7 +40,9 @@
         };
     </script>
 
+    <script src="/static/js/pages/theme.js"></script>
     <script src="/static/js/pages/auth.js"></script><!-- 无认证模式 -->
+    <script src="/static/js/pages/home.js"></script>
     <script src="/static/js/pages/conversation.js"></script>
     <!-- Generator parts -->
     <script src="/static/js/pages/generator/tasks.js"></script>
@@ -52,15 +61,15 @@
 
 <body class="w-screen h-screen bg-background text-on-surface font-body overflow-hidden" x-data="appState()" x-init="init()">
 
-
+    {% include 'pages/home_view.html' %}
 
     <!-- ==================== 页面主容器（全屏）==================== -->
-    <div
+    <div x-show="currentView !== 'landing'"
         class="w-full h-full flex relative overflow-hidden bg-slate-950">
 
         <!-- ==================== 侧边栏 ==================== -->
         <aside class="h-full w-64 flex flex-col py-6 px-3 bg-slate-950 border-r border-white/5 z-50 shrink-0">
-            <a href="/">
+            <a href="/" @click.prevent="returnToLanding()">
                 <div class="mb-6 px-3">
                     <h1 class="text-2xl font-bold tracking-tighter text-indigo-200 font-headline">Seedance2.0</h1>
                     <p class="text-[10px] uppercase tracking-widest text-slate-500 font-label mt-1">AI Video Workbench
@@ -151,6 +160,11 @@
                     <span class="material-symbols-outlined text-lg">health_and_safety</span>
                     <span class="font-label text-xs">配置诊断</span>
                 </button>
+                <button @click="returnToLanding()"
+                    class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-600 hover:text-slate-300 hover:bg-slate-800/50 transition-colors duration-200">
+                    <span class="material-symbols-outlined text-lg">arrow_back</span>
+                    <span class="font-label text-xs">返回首页</span>
+                </button>
             </nav>
 
 
@@ -166,6 +180,12 @@
                         x-text="currentView === 'generator' ? (currentConversation?.title || '视频生成') : (currentView === 'media' ? '媒体库' : (currentView === 'diagnostics' ? '配置诊断' : '任务历史'))"></span>
                 </div>
                 <div class="flex items-center gap-4">
+                    <button @click="toggleTheme()"
+                        :aria-label="themeMode === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
+                        :title="themeMode === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
+                        class="theme-toggle flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-400 hover:border-indigo-300/30 hover:text-indigo-200 transition-all">
+                        <span class="material-symbols-outlined text-lg" x-text="themeMode === 'dark' ? 'light_mode' : 'dark_mode'"></span>
+                    </button>
                     <!-- 模型选择 -->
                     <div class="relative" x-data="{ open: false }">
                         <button @click="open = !open"

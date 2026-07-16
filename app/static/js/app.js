@@ -95,7 +95,9 @@ function appState() {
     };
 
     const modules = window.AppModules || {};
+    applyModule(state, modules.theme);
     applyModule(state, modules.auth);
+    applyModule(state, modules.home);
     applyModule(state, modules.conversation);
     applyModule(state, modules.generator);
     applyModule(state, modules.history);
