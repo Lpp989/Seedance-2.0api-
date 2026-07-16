@@ -23,14 +23,19 @@
 
 
     <!-- Custom Styles & JS Logic -->
-    <link rel="stylesheet" href="/static/css/style.css" />
+    <link rel="stylesheet" href="/static/css/style.css?v=home-20260716" />
 
     <script>
-        // 在页面渲染前恢复主题，避免白天模式出现深色闪烁。
+        // 在首屏绘制前应用用户偏好；未手动选择时跟随系统，避免主题闪烁。
         try {
-            if (localStorage.getItem('seedance_theme') === 'light') {
-                document.documentElement.classList.add('light-mode');
-            }
+            const savedTheme = localStorage.getItem('seedance_theme');
+            const initialTheme = savedTheme === 'light' || savedTheme === 'dark'
+                ? savedTheme
+                : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.classList.toggle('light-mode', initialTheme === 'light');
+            document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+            document.documentElement.dataset.theme = initialTheme;
+            document.documentElement.style.colorScheme = initialTheme;
         } catch (_) {}
 
         // 后端注入的配置信息
@@ -40,9 +45,9 @@
         };
     </script>
 
-    <script src="/static/js/pages/theme.js"></script>
+    <script src="/static/js/pages/theme.js?v=home-20260716"></script>
     <script src="/static/js/pages/auth.js"></script><!-- 无认证模式 -->
-    <script src="/static/js/pages/home.js"></script>
+    <script src="/static/js/pages/home.js?v=home-20260716"></script>
     <script src="/static/js/pages/conversation.js"></script>
     <!-- Generator parts -->
     <script src="/static/js/pages/generator/tasks.js"></script>
