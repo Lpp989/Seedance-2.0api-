@@ -9,6 +9,7 @@ import asyncio
 from typing import Optional, Union
 from app.config import settings
 from app.dailylogger import logger
+from app.providers.redaction import redact
 
 
 # 火山方舟 API 错误码 → 中文含义映射（常见敏感/内容审核类）
@@ -67,16 +68,13 @@ class VolcanoGatewayError(VolcanoAPIError):
 class VolcanoVideoAPI:
     """火山引擎视频生成 API 客户端"""
 
-    def __init__(self):
-        self.seedance20_url = settings.SEEDANCE20_URL
-        self.seedance20_key = settings.SEEDANCE20_KEY
+    def __init__(self, base_url: str, api_key: str):
+        self.seedance20_url = base_url.rstrip("/")
+        self.seedance20_key = api_key
 
     @staticmethod
     def _is_seedance20_model(model: Optional[str]) -> bool:
-        return bool(model and model in {
-            settings.SEEDANCE20_MODEL_ID,
-            settings.SEEDANCE20_STANDARD_MODEL_ID,
-        })
+        return bool(model)
 
     def _get_seedance20_headers(self) -> dict:
         return {
@@ -96,18 +94,17 @@ class VolcanoVideoAPI:
         content_type = response.headers.get("content-type", "")
         response_text = response.text or ""
         logger.info(
-            "[Volcano API] %s响应 | status=%s | content_type=%s | url=%s | response=%s",
+            "[Microflow] %s响应 | status=%s | content_type=%s | body_bytes=%s",
             operation,
             response.status_code,
             content_type or "<missing>",
-            response.request.url,
-            response_text,
+            len(response.content),
         )
 
         if not response_text.strip() or "application/json" not in content_type.lower():
             raise VolcanoAPIError(
                 f"{operation}返回非 JSON 响应 | status={response.status_code} | "
-                f"url={response.request.url} | response={response_text[:1000]}",
+                "响应正文已省略",
                 http_status=response.status_code,
             )
 
@@ -116,14 +113,14 @@ class VolcanoVideoAPI:
         except json.JSONDecodeError as exc:
             raise VolcanoAPIError(
                 f"{operation}返回无效 JSON | status={response.status_code} | "
-                f"url={response.request.url} | response={response_text[:1000]}",
+                "响应正文已省略",
                 http_status=response.status_code,
             ) from exc
 
         if not isinstance(result, dict):
             raise VolcanoAPIError(
                 f"{operation}返回的 JSON 不是对象 | status={response.status_code} | "
-                f"url={response.request.url} | response={response_text[:1000]}",
+                "响应正文已省略",
                 http_status=response.status_code,
             )
         return result
@@ -272,7 +269,7 @@ class VolcanoVideoAPI:
                     summary["text_preview"] = text[:50]
                 else:
                     url = (item.get(item_type) or {}).get("url") or ""
-                    summary["url_preview"] = url[:1024]
+                    summary["url_preview"] = redact(url)
                     safe_payload["content_summary"].append(summary)
         
         # 处理 Seedance 2.0 格式的扁平数组
@@ -280,7 +277,7 @@ class VolcanoVideoAPI:
             if key in payload:
                 urls = payload[key] or []
                 safe_payload[f"{key}_count"] = len(urls)
-                safe_payload[f"{key}_preview"] = [url[:60] + "..." for url in urls[:3]]
+                safe_payload[f"{key}_preview"] = [redact(url) for url in urls[:3]]
         
         return safe_payload
 
@@ -292,9 +289,9 @@ class VolcanoVideoAPI:
 
         try:
             body_obj = json.loads(response.text)
-            body_text = json.dumps(body_obj, ensure_ascii=False)
+            body_text = json.dumps(redact(body_obj), ensure_ascii=False)
         except Exception:
-            body_text = response.text or ""
+            body_text = "[non-JSON response body omitted]"
 
         body_text = body_text[:4000]
 
@@ -302,7 +299,7 @@ class VolcanoVideoAPI:
             f"{prefix}",
             f"status={response.status_code}",
             f"method={request.method}",
-            f"url={request.url}",
+            f"url={request.url.copy_with(query=None)}",
         ]
 
         request_id = (
@@ -452,7 +449,11 @@ class VolcanoVideoAPI:
             if model == settings.SEEDANCE20_MODEL_ID and payload["resolution"] == "1080p":
                 raise VolcanoAPIError("Fast 模型不支持 1080p，请使用 Standard 模型")
 
-            logger.info(f"[Volcano API] Seedance 2.0 准备提交 | 映射后提示词: {cleaned_prompt[:100]}... | 原始Token: {original_tokens}")
+            logger.info(
+                "[Volcano API] Seedance 2.0 准备提交 | prompt_length=%s | reference_tokens=%s",
+                len(cleaned_prompt),
+                len(original_tokens),
+            )
 
             # 创建任务默认绝不自动重试：连接中断时上游可能已经扣费并创建成功。
             async with httpx.AsyncClient(timeout=120.0) as client:
@@ -589,7 +590,3 @@ class VolcanoVideoAPI:
             response = await client.get(video_url)
             response.raise_for_status()
             return response.content
-
-
-# 全局 API 客户端实例
-volcano_api = VolcanoVideoAPI()

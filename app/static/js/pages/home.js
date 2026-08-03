@@ -20,8 +20,8 @@ window.AppModules.home = {
             this.landingLoading = true;
             try {
                 const [tasksResp, mediaResp] = await Promise.all([
-                    fetch(`/api/tasks?user_id=${this.user.id}&limit=100`),
-                    fetch(`/api/media/library?user_id=${this.user.id}&file_type=video&source_type=generated&limit=6`),
+                    window.apiFetch('/api/tasks?limit=100'),
+                    window.apiFetch('/api/media/library?file_type=video&source_type=generated&limit=6'),
                 ]);
 
                 if (tasksResp.ok) {

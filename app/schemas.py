@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List
 
 
@@ -6,6 +6,8 @@ from typing import Optional, List
 
 class CreateTaskRequest(BaseModel):
     """创建视频生成任务的请求体"""
+    model_config = ConfigDict(extra="forbid")
+
     model: str = "seedance-2.0"
     # 前端每次点击生成时创建；同一次提交重发时必须保持不变。
     submission_key: Optional[str] = None
@@ -33,29 +35,30 @@ class CreateTaskRequest(BaseModel):
     execution_expires_after: Optional[int] = None
     # 对话关联
     conversation_id: Optional[str] = None
-    # 兼容字段（不再强制校验，后端忽略）
-    user_id: Optional[str] = None
-    access_token: Optional[str] = None
 
 
 class CreateConversationRequest(BaseModel):
     """创建对话的请求体"""
-    user_id: Optional[str] = None
+    model_config = ConfigDict(extra="forbid")
+
     title: str = "新对话"
 
 
 class SaveMessageRequest(BaseModel):
     """保存消息的请求体"""
+    model_config = ConfigDict(extra="forbid")
+
     conversation_id: str
-    user_id: Optional[str] = None
     role: str
     text: str
-    attachments: list = []
+    attachments: list = Field(default_factory=list)
     task_id: Optional[str] = None
     video_url: Optional[str] = None
 
 
 class UpdateConversationRequest(BaseModel):
     """更新对话的请求体"""
+    model_config = ConfigDict(extra="forbid")
+
     title: Optional[str] = None
     thumbnail_url: Optional[str] = None

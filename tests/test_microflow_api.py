@@ -12,7 +12,7 @@ REAL_ASYNC_CLIENT = httpx.AsyncClient
 
 class MicroflowAPITests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.api = VolcanoVideoAPI()
+        self.api = VolcanoVideoAPI("https://gateway.microflow.example", "test-api-key")
         self.api.seedance20_url = "https://gateway.microflow.ai"
         self.api.seedance20_key = "test-key"
         self.model = settings.SEEDANCE20_MODEL_ID
@@ -86,8 +86,8 @@ class MicroflowAPITests(unittest.IsolatedAsyncioTestCase):
 
         message = str(caught.exception)
         self.assertIn("status=200", message)
-        self.assertIn("/seedance/v1/videos/task-123", message)
-        self.assertIn("<html>gateway error</html>", message)
+        self.assertIn("响应正文已省略", message)
+        self.assertNotIn("gateway error", message)
 
     async def test_create_retries_transient_gateway_errors(self):
         attempts = 0

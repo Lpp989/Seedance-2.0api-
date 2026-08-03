@@ -248,7 +248,7 @@ async def get_video_info(video_path: str) -> dict:
             if duration_str:
                 try:
                     duration = float(duration_str)
-                except:
+                except (TypeError, ValueError):
                     duration = 0
             
             # 安全解析帧率 (如 "24/1")
@@ -257,12 +257,12 @@ async def get_video_info(video_path: str) -> dict:
                 try:
                     num, denom = map(float, fps_str.split("/"))
                     fps = num / denom if denom > 0 else 0
-                except:
+                except (TypeError, ValueError, ZeroDivisionError):
                     fps = 0
             elif fps_str:
                 try:
                     fps = float(fps_str)
-                except:
+                except (TypeError, ValueError):
                     fps = 0
 
         return {

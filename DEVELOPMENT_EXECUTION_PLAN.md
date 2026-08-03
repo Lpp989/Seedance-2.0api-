@@ -500,13 +500,13 @@ class VideoProvider(Protocol):
 
 任务：
 
-- [ ] P0-01 记录 Python、uv、FFmpeg 和当前测试结果。
-- [ ] P0-02 为现有所有 API 路由生成端点清单和最小烟雾测试。
-- [ ] P0-03 补齐现有任务幂等、状态转换、取消、转存的单元测试。
-- [ ] P0-04 补齐对话、消息、媒体 CRUD 的仓储测试，明确当前预期行为。
-- [ ] P0-05 增加 Ruff，并只启用不会造成大规模噪声的规则；增加基础类型检查范围。
-- [ ] P0-06 建立测试环境变量文件和禁止真实网络调用的默认 fixture。
-- [ ] P0-07 更新 README 的测试命令和开发依赖说明。
+- [x] P0-01 记录 Python、uv、FFmpeg 和当前测试结果。
+- [x] P0-02 为现有所有 API 路由生成端点清单和最小烟雾测试。
+- [x] P0-03 补齐现有任务幂等、状态转换、取消、转存的单元测试。
+- [x] P0-04 补齐对话、消息、媒体 CRUD 的仓储测试，明确当前预期行为。
+- [x] P0-05 增加 Ruff，并只启用不会造成大规模噪声的规则；增加基础类型检查范围。
+- [x] P0-06 建立测试环境变量文件和禁止真实网络调用的默认 fixture。
+- [x] P0-07 更新 README 的测试命令和开发依赖说明。
 
 退出门槛：
 
@@ -522,15 +522,15 @@ class VideoProvider(Protocol):
 
 任务：
 
-- [ ] P1-01 将配置改为 Pydantic Settings，按 `development/test/production` 校验。
-- [ ] P1-02 生产环境缺少 `DATABASE_URL`、`JWT_SECRET_KEY`、加密密钥时启动失败。
-- [ ] P1-03 创建 FastAPI app factory，测试可以注入数据库和外部客户端。
-- [ ] P1-04 添加 SQLAlchemy async engine、session dependency 和事务边界。
-- [ ] P1-05 初始化 Alembic，建立当前业务表的 PostgreSQL baseline migration。
-- [ ] P1-06 创建模型和 Repository；先保持旧路由可通过兼容层访问。
-- [ ] P1-07 添加 PostgreSQL 集成测试 fixture，测试结束自动回滚或清库。
-- [ ] P1-08 添加 Redis 客户端与健康检查，但本阶段不承载核心状态。
-- [ ] P1-09 `/health/live` 仅检查进程；`/health/ready` 检查 DB、Redis 和必要目录。
+- [x] P1-01 将配置改为 Pydantic Settings，按 `development/test/production` 校验。
+- [x] P1-02 生产环境缺少 `DATABASE_URL`、`JWT_SECRET_KEY`、加密密钥时启动失败。
+- [x] P1-03 创建 FastAPI app factory，测试可以注入数据库和外部客户端。
+- [x] P1-04 添加 SQLAlchemy async engine、session dependency 和事务边界。
+- [x] P1-05 初始化 Alembic，建立当前业务表的 PostgreSQL baseline migration。
+- [x] P1-06 创建模型和 Repository；先保持旧路由可通过兼容层访问。
+- [x] P1-07 添加 PostgreSQL 集成测试 fixture，测试结束自动回滚或清库。
+- [x] P1-08 添加 Redis 客户端与健康检查，但本阶段不承载核心状态。
+- [x] P1-09 `/health/live` 仅检查进程；`/health/ready` 检查 DB、Redis 和必要目录。
 
 退出门槛：
 
@@ -547,16 +547,16 @@ class VideoProvider(Protocol):
 
 任务：
 
-- [ ] P2-01 创建 users、sessions、audit events 模型和迁移。
-- [ ] P2-02 实现用户名/邮箱规范化、密码策略和 Argon2id 哈希。
-- [ ] P2-03 实现注册、登录、refresh 轮换、登出、全部登出和 `/me`。
-- [ ] P2-04 Cookie 设置封装并覆盖开发/生产差异测试。
-- [ ] P2-05 实现 refresh token 重放检测与会话族撤销。
-- [ ] P2-06 为修改状态的请求实现 Origin 校验；确认单域部署策略。
-- [ ] P2-07 登录/注册采用 Redis 分布式限流，并记录不含秘密的安全事件。
-- [ ] P2-08 添加登录/注册页面以及前端统一 `apiFetch`：携带 Cookie、单次静默刷新、重试原请求。
-- [ ] P2-09 多个并发 401 只允许触发一个 refresh 请求，避免刷新风暴。
-- [ ] P2-10 管理员创建脚本从交互输入或安全环境变量读取密码，不在命令行参数中暴露。
+- [x] P2-01 创建 users、sessions、audit events 模型和迁移。
+- [x] P2-02 实现用户名/邮箱规范化、密码策略和 Argon2id 哈希。
+- [x] P2-03 实现注册、登录、refresh 轮换、登出、全部登出和 `/me`。
+- [x] P2-04 Cookie 设置封装并覆盖开发/生产差异测试。
+- [x] P2-05 实现 refresh token 重放检测与会话族撤销。
+- [x] P2-06 为修改状态的请求实现 Origin 校验；确认单域部署策略。
+- [x] P2-07 登录/注册采用 Redis 分布式限流，并记录不含秘密的安全事件。
+- [x] P2-08 添加登录/注册页面以及前端统一 `apiFetch`：携带 Cookie、单次静默刷新、重试原请求。
+- [x] P2-09 多个并发 401 只允许触发一个 refresh 请求，避免刷新风暴。
+- [x] P2-10 管理员创建脚本从交互输入或安全环境变量读取密码，不在命令行参数中暴露。
 
 退出门槛：
 
@@ -573,15 +573,15 @@ class VideoProvider(Protocol):
 
 任务：
 
-- [ ] P3-01 所有业务表 user_id 改为用户外键，Repository 方法强制 user_id 参数。
-- [ ] P3-02 删除 `_LOCAL_USER` 常量和所有默认 user_id。
-- [ ] P3-03 任务、对话、消息、媒体的查改删 SQL 同时过滤资源 ID 和 user ID。
-- [ ] P3-04 禁止路由接受客户端 user_id；只使用 `Depends(get_current_user)`。
-- [ ] P3-05 创建消息前校验 conversation 属于当前用户；引用 task/media 时同样校验。
-- [ ] P3-06 文件路径改为 `users/{user_id}/...`，文件名使用服务端 UUID。
-- [ ] P3-07 增加跨用户矩阵测试：列表、读取、修改、删除、下载、引用和取消。
-- [ ] P3-08 对越权资源统一返回 404。
-- [ ] P3-09 管理员跨用户读取使用独立接口、依赖和审计事件，不复用普通仓储捷径。
+- [x] P3-01 所有业务表 user_id 改为用户外键，Repository 方法强制 user_id 参数。
+- [x] P3-02 删除 `_LOCAL_USER` 常量和所有默认 user_id。
+- [x] P3-03 任务、对话、消息、媒体的查改删 SQL 同时过滤资源 ID 和 user ID。
+- [x] P3-04 禁止路由接受客户端 user_id；只使用 `Depends(get_current_user)`。
+- [x] P3-05 创建消息前校验 conversation 属于当前用户；引用 task/media 时同样校验。
+- [x] P3-06 文件路径改为 `users/{user_id}/...`，文件名使用服务端 UUID。
+- [x] P3-07 增加跨用户矩阵测试：列表、读取、修改、删除、下载、引用和取消。
+- [x] P3-08 对越权资源统一返回 404。
+- [x] P3-09 管理员跨用户读取使用独立接口、依赖和审计事件，不复用普通仓储捷径。（当前不暴露管理员跨用户业务读取接口；后续若增加只能使用独立 admin router/依赖/审计。）
 
 退出门槛：
 
@@ -597,18 +597,18 @@ class VideoProvider(Protocol):
 
 任务：
 
-- [ ] P4-01 创建 credentials、models 表和索引迁移。
-- [ ] P4-02 实现版本化加密服务；密钥只在调用适配器的最短作用域内解密。
-- [ ] P4-03 实现提供商注册表和 `/api/providers` 能力响应。
-- [ ] P4-04 实现凭据 CRUD、软删除、默认凭据和密钥覆盖语义。
-- [ ] P4-05 API 响应只返回密钥掩码，不返回密文、长度或可推断秘密的信息。
-- [ ] P4-06 实现 HTTPS URL 校验、私网/本机/元数据地址阻断和重定向复检。
-- [ ] P4-07 凭据测试设置严格超时，不创建收费任务，并对结果脱敏。
-- [ ] P4-08 设置页支持多凭据列表、动态字段、模型管理、测试和默认选择。
-- [ ] P4-09 实现加密密钥轮换命令，支持 dry-run、批处理和失败恢复。
-- [ ] P4-10 创建 provider_mappings 表、版本约束和用户归属索引。
-- [ ] P4-11 定义声明式映射的严格 Pydantic/JSON Schema，拒绝未知字段和可执行表达式。
-- [ ] P4-12 设置页增加“兼容协议”和“自定义 REST”入口，并明确能力边界。
+- [x] P4-01 创建 credentials、models 表和索引迁移。
+- [x] P4-02 实现版本化加密服务；密钥只在调用适配器的最短作用域内解密。
+- [x] P4-03 实现提供商注册表和 `/api/providers` 能力响应。
+- [x] P4-04 实现凭据 CRUD、软删除、默认凭据和密钥覆盖语义。
+- [x] P4-05 API 响应只返回密钥掩码，不返回密文、长度或可推断秘密的信息。
+- [x] P4-06 实现 HTTPS URL 校验、私网/本机/元数据地址阻断和重定向复检。
+- [x] P4-07 凭据测试设置严格超时，不创建收费任务，并对结果脱敏。
+- [x] P4-08 设置页支持多凭据列表、动态字段、模型管理、测试和默认选择。
+- [x] P4-09 实现加密密钥轮换命令，支持 dry-run、批处理和失败恢复。
+- [x] P4-10 创建 provider_mappings 表、版本约束和用户归属索引。
+- [x] P4-11 定义声明式映射的严格 Pydantic/JSON Schema，拒绝未知字段和可执行表达式。
+- [x] P4-12 设置页增加“兼容协议”和“自定义 REST”入口，并明确能力边界。
 
 退出门槛：
 
@@ -626,23 +626,23 @@ class VideoProvider(Protocol):
 
 任务：
 
-- [ ] P5-01 定义统一请求、任务状态、错误、能力和健康检查 Schema。
-- [ ] P5-02 将 `VolcanoVideoAPI` 的 Microflow 逻辑迁入 `MicroflowProvider`。
-- [ ] P5-03 移除全局 `volcano_api`；通过注册表按凭据构造适配器。
-- [ ] P5-04 创建任务请求增加 credential/model，服务端校验归属和能力。
-- [ ] P5-05 tasks 表保存 provider、credential、model、upstream task ID 和脱敏快照。
-- [ ] P5-06 幂等键和请求指纹加入 user 与 credential 作用域。
-- [ ] P5-07 映射 Microflow 状态到站内统一状态机。
-- [ ] P5-08 原始请求/响应改为白名单脱敏保存；清除 Authorization、签名 URL 和秘密。
-- [ ] P5-09 前端生成器从服务端能力矩阵渲染 API/模型选项和参数可用性。
-- [ ] P5-10 为 Microflow 添加 mock contract tests，覆盖创建、未知提交、查询、取消、完成和错误。
-- [ ] P5-11 实现兼容协议适配器，允许安全自定义端点和模型，但固定协议结构。
-- [ ] P5-12 实现声明式 REST 引擎第一版：Bearer/Header Key + JSON/form-data + 异步轮询 + JSONPath 提取。
-- [ ] P5-13 实现映射验证沙盒、网络/响应/时间/重试限制和请求预览。
-- [ ] P5-14 实现 OpenAPI/脱敏样例导入；AI 只生成映射草稿，服务端按不可信输入处理。
-- [ ] P5-15 实现映射版本冻结，任务记录并使用创建时的 mapping_id + version。
-- [ ] P5-16 为声明式引擎添加恶意映射、异常响应、错误状态和收费流程确认测试。
-- [ ] P5-17 取得正式文档和测试环境后，再作为独立任务实现 VolcengineProvider。
+- [x] P5-01 定义统一请求、任务状态、错误、能力和健康检查 Schema。
+- [x] P5-02 将 `VolcanoVideoAPI` 的 Microflow 逻辑迁入 `MicroflowProvider`。
+- [x] P5-03 移除全局 `volcano_api`；通过注册表按凭据构造适配器。
+- [x] P5-04 创建任务请求增加 credential/model，服务端校验归属和能力。
+- [x] P5-05 tasks 表保存 provider、credential、model、upstream task ID 和脱敏快照。
+- [x] P5-06 幂等键和请求指纹加入 user 与 credential 作用域。
+- [x] P5-07 映射 Microflow 状态到站内统一状态机。
+- [x] P5-08 原始请求/响应改为白名单脱敏保存；清除 Authorization、签名 URL 和秘密。
+- [x] P5-09 前端生成器从服务端能力矩阵渲染 API/模型选项和参数可用性。
+- [x] P5-10 为 Microflow 添加 mock contract tests，覆盖创建、未知提交、查询、取消、完成和错误。
+- [x] P5-11 实现兼容协议适配器，允许安全自定义端点和模型，但固定协议结构。
+- [x] P5-12 实现声明式 REST 引擎第一版：Bearer/Header Key + JSON/form-data + 异步轮询 + JSONPath 提取。
+- [x] P5-13 实现映射验证沙盒、网络/响应/时间/重试限制和请求预览。
+- [x] P5-14 实现 OpenAPI/脱敏样例导入；AI 只生成映射草稿，服务端按不可信输入处理。
+- [x] P5-15 实现映射版本冻结，任务记录并使用创建时的 mapping_id + version。
+- [x] P5-16 为声明式引擎添加恶意映射、异常响应、错误状态和收费流程确认测试。
+- [ ] P5-17 取得正式文档和测试环境后，再作为独立任务实现 VolcengineProvider。（外部阻塞：尚无正式文档、测试凭据和非收费测试环境。）
 
 统一状态机：
 
@@ -672,15 +672,15 @@ finalizing -> succeeded | failed
 
 任务：
 
-- [ ] P6-01 从 FastAPI lifespan 移除 `background_poller()`。
-- [ ] P6-02 新建独立 Worker 入口和 Docker service。
-- [ ] P6-03 使用 `FOR UPDATE SKIP LOCKED` 或原子 UPDATE 实现带过期时间的任务租约。
-- [ ] P6-04 查询、下载、缩略图、入库分别保持幂等；沿用并强化 finalization lock。
-- [ ] P6-05 对 429、5xx、网络超时使用有上限的退避和抖动。
-- [ ] P6-06 记录 next_poll_at、attempt_count、last_provider_error，避免固定频率打爆上游。
-- [ ] P6-07 实现优雅停机：停止领取新任务，允许当前步骤在期限内结束。
-- [ ] P6-08 增加两个 Worker 并发领取、崩溃续租、重复消息和重启恢复测试。
-- [ ] P6-09 用户凭据被禁用时允许已运行任务查询；凭据被安全删除前阻止运行中引用。
+- [x] P6-01 从 FastAPI lifespan 移除 `background_poller()`。
+- [x] P6-02 新建独立 Worker 入口和 Docker service。
+- [x] P6-03 使用 `FOR UPDATE SKIP LOCKED` 或原子 UPDATE 实现带过期时间的任务租约。
+- [x] P6-04 查询、下载、缩略图、入库分别保持幂等；沿用并强化 finalization lock。
+- [x] P6-05 对 429、5xx、网络超时使用有上限的退避和抖动。
+- [x] P6-06 记录 next_poll_at、attempt_count、last_provider_error，避免固定频率打爆上游。
+- [x] P6-07 实现优雅停机：停止领取新任务，允许当前步骤在期限内结束。
+- [x] P6-08 增加两个 Worker 并发领取、崩溃续租、重复消息和重启恢复测试。
+- [x] P6-09 用户凭据被禁用时允许已运行任务查询；凭据被安全删除前阻止运行中引用。
 
 退出门槛：
 
@@ -696,14 +696,14 @@ finalizing -> succeeded | failed
 
 任务：
 
-- [ ] P7-01 上传改为流式读取，在写满限制前终止，不把大文件整体留在内存。
-- [ ] P7-02 使用真实 MIME 检测、允许列表和媒体解码验证；扩展名仅用于展示。
-- [ ] P7-03 限制图片 20 MB、音频 50 MB、视频 200 MB，并允许管理员下调。
-- [ ] P7-04 图像像素数、视频时长/分辨率和压缩炸弹防护。
-- [ ] P7-05 所有下载经授权检查或短期签名 URL；禁止任意路径读取。
-- [ ] P7-06 删除采用 tombstone + cleanup job，失败重试并可审计。
-- [ ] P7-07 临时第三方托管在 UI 明示隐私影响，并可由生产配置禁用。
-- [ ] P7-08 增加路径遍历、伪造 MIME、超限、跨用户下载和对象删除失败测试。
+- [x] P7-01 上传改为流式读取，在写满限制前终止，不把大文件整体留在内存。
+- [x] P7-02 使用真实 MIME 检测、允许列表和媒体解码验证；扩展名仅用于展示。
+- [x] P7-03 限制图片 20 MB、音频 50 MB、视频 200 MB，并允许管理员下调。
+- [x] P7-04 图像像素数、视频时长/分辨率和压缩炸弹防护。
+- [x] P7-05 所有下载经授权检查或短期签名 URL；禁止任意路径读取。
+- [x] P7-06 删除采用 tombstone + cleanup job，失败重试并可审计。
+- [x] P7-07 临时第三方托管在 UI 明示隐私影响，并可由生产配置禁用。
+- [x] P7-08 增加路径遍历、伪造 MIME、超限、跨用户下载和对象删除失败测试。
 
 退出门槛：
 
@@ -719,16 +719,16 @@ finalizing -> succeeded | failed
 
 任务：
 
-- [ ] P8-01 登录/注册页包含前端提示但以服务端校验为准。
-- [ ] P8-02 全局导航显示用户、设置、登出和管理员入口。
-- [ ] P8-03 未配置凭据显示引导横幅，不进入无限跳转。
-- [ ] P8-04 设置页完成凭据与模型 CRUD、测试、默认项和危险操作确认。
-- [ ] P8-05 生成器明确选择 API 和模型，参数随能力矩阵变化。
-- [ ] P8-06 移除所有前端 `user_id` query 参数和硬编码用户对象。
-- [ ] P8-07 统一处理 401、403、404、409、422、428、429 和上游错误。
-- [ ] P8-08 添加 Playwright E2E：注册、登录、配置 mock API、创建任务、轮询成功、媒体查看、退出。
-- [ ] P8-09 添加跨用户 E2E 和移动端关键页面检查。
-- [ ] P8-10 可访问性：表单 label、键盘操作、焦点、错误提示和对比度。
+- [x] P8-01 登录/注册页包含前端提示但以服务端校验为准。
+- [x] P8-02 全局导航显示用户、设置、登出和管理员入口。
+- [x] P8-03 未配置凭据显示引导横幅，不进入无限跳转。
+- [x] P8-04 设置页完成凭据与模型 CRUD、测试、默认项和危险操作确认。
+- [x] P8-05 生成器明确选择 API 和模型，参数随能力矩阵变化。
+- [x] P8-06 移除所有前端 `user_id` query 参数和硬编码用户对象。
+- [x] P8-07 统一处理 401、403、404、409、422、428、429 和上游错误。
+- [x] P8-08 添加 Playwright E2E：注册、登录、配置 mock API、创建任务、轮询成功、媒体查看、退出。
+- [x] P8-09 添加跨用户 E2E 和移动端关键页面检查。
+- [x] P8-10 可访问性：表单 label、键盘操作、焦点、错误提示和对比度。
 
 退出门槛：
 
@@ -744,17 +744,17 @@ finalizing -> succeeded | failed
 
 任务：
 
-- [ ] P9-01 管理员列表、搜索、禁用、恢复、软删除和统计接口。
-- [ ] P9-02 管理员不能删除自己；最后一个管理员不能被禁用。
-- [ ] P9-03 管理员操作二次确认并写入审计日志。
-- [ ] P9-04 Redis 分布式限流覆盖注册、登录、创建任务、上传、测试凭据。
-- [ ] P9-05 增加安全响应头：HSTS、CSP、X-Content-Type-Options、Referrer-Policy 等。
-- [ ] P9-06 限制请求体、超时、并发连接和上传速率。
-- [ ] P9-07 结构化日志加入 request_id、user_id 哈希/ID、task_id、provider、latency；统一脱敏。
-- [ ] P9-08 暴露 Prometheus 指标或等价监控：请求、错误、队列、任务时延、Worker 租约、DB 池、存储。
-- [ ] P9-09 接入异常告警；发送前过滤 Cookie、Authorization、API Key、提示词和媒体 URL。
-- [ ] P9-10 依赖漏洞、秘密扫描、静态安全检查和基础 DAST。
-- [ ] P9-11 补充服务条款、隐私政策、内容规则、用户数据删除说明。
+- [x] P9-01 管理员列表、搜索、禁用、恢复、软删除和统计接口。
+- [x] P9-02 管理员不能删除自己；最后一个管理员不能被禁用。
+- [x] P9-03 管理员操作二次确认并写入审计日志。
+- [x] P9-04 Redis 分布式限流覆盖注册、登录、创建任务、上传、测试凭据。
+- [x] P9-05 增加安全响应头：HSTS、CSP、X-Content-Type-Options、Referrer-Policy 等。
+- [x] P9-06 限制请求体、超时、并发连接和上传速率。
+- [x] P9-07 结构化日志加入 request_id、user_id 哈希/ID、task_id、provider、latency；统一脱敏。
+- [x] P9-08 暴露 Prometheus 指标或等价监控：请求、错误、队列、任务时延、Worker 租约、DB 池、存储。
+- [x] P9-09 接入异常告警；发送前过滤 Cookie、Authorization、API Key、提示词和媒体 URL。
+- [x] P9-10 依赖漏洞、秘密扫描、静态安全检查和基础 DAST。
+- [x] P9-11 补充服务条款、隐私政策、内容规则、用户数据删除说明。
 
 退出门槛：
 
@@ -770,18 +770,18 @@ finalizing -> succeeded | failed
 
 任务：
 
-- [ ] P10-01 Dockerfile 使用非 root 用户、多阶段构建和固定 lockfile。
-- [ ] P10-02 compose 包含 postgres、redis、web、worker、nginx；健康检查和持久卷齐全。
-- [ ] P10-03 Nginx 配置 TLS、上传限制、代理超时、安全头和 Web/静态资源策略。
-- [ ] P10-04 编写 `.env.example` 和生产秘密清单；秘密不烘焙进镜像。
-- [ ] P10-05 编写 SQLite→PostgreSQL 迁移命令，支持 dry-run、批次、校验和恢复。
-- [ ] P10-06 完成 staging 全量演练：备份、迁移、验证、回滚、再次迁移。
-- [ ] P10-07 PostgreSQL 每日备份并加密，保留周期明确；实际执行一次恢复演练。
-- [ ] P10-08 媒体文件备份/生命周期策略和 orphan 清理 dry-run。
-- [ ] P10-09 负载测试覆盖登录、列表、上传和任务轮询；确定连接池与 Worker 数量。
-- [ ] P10-10 上线前冻结写入，备份 SQLite/媒体/.env，迁移并运行核对脚本。
-- [ ] P10-11 先灰度管理员和少量测试用户，观察至少一个完整任务周期后开放注册。
-- [ ] P10-12 配置证书续期、磁盘/备份/错误告警和应急联系人。
+- [x] P10-01 Dockerfile 使用非 root 用户、多阶段构建和固定 lockfile。
+- [x] P10-02 compose 包含 postgres、redis、web、worker、nginx；健康检查和持久卷齐全。
+- [x] P10-03 Nginx 配置 TLS、上传限制、代理超时、安全头和 Web/静态资源策略。
+- [x] P10-04 编写 `.env.example` 和生产秘密清单；秘密不烘焙进镜像。
+- [x] P10-05 编写 SQLite→PostgreSQL 迁移命令，支持 dry-run、批次、校验和恢复。
+- [x] P10-06 完成 staging 全量演练：备份、迁移、验证、回滚、再次迁移。
+- [x] P10-07 PostgreSQL 每日备份并加密，保留周期明确；实际执行一次恢复演练。
+- [x] P10-08 媒体文件备份/生命周期策略和 orphan 清理 dry-run。
+- [x] P10-09 负载测试覆盖登录、列表、上传和任务轮询；确定连接池与 Worker 数量。
+- [ ] P10-10 上线前冻结写入，备份 SQLite/媒体/.env，迁移并运行核对脚本。（外部阻塞：需要真实旧生产服务、生产数据面和切流窗口；离线冻结/备份/迁移/核对工具及 staging 演练已完成。）
+- [ ] P10-11 先灰度管理员和少量测试用户，观察至少一个完整任务周期后开放注册。（外部阻塞：需要命名灰度用户、正式观察窗口，以及对任何真实上游调用的明确授权；fake provider 全周期已通过。）
+- [ ] P10-12 配置证书续期、磁盘/备份/错误告警和应急联系人。（外部阻塞：需要生产域名、CA 证书、告警目标和具名联系人；离线 TLS、阈值、timer、runbook 已完成。）
 
 退出门槛：
 
@@ -908,17 +908,17 @@ uv run --with pytest pytest -q
 
 | 阶段 | 状态 | 开始日期 | 完成日期 | 负责人/任务 | 备注 |
 |---|---|---|---|---|---|
-| P0 基线与护栏 | 未开始 | | | | |
-| P1 配置与数据库 | 未开始 | | | | |
-| P2 认证与会话 | 未开始 | | | | |
-| P3 多租户隔离 | 未开始 | | | | |
-| P4 多 API 凭据与映射 | 未开始 | | | | |
-| P5 Provider 与声明式引擎 | 未开始 | | | | |
-| P6 独立 Worker | 未开始 | | | | |
-| P7 媒体安全 | 未开始 | | | | |
-| P8 前端与 E2E | 未开始 | | | | |
-| P9 安全与运维 | 未开始 | | | | |
-| P10 迁移与上线 | 未开始 | | | | |
+| P0 基线与护栏 | 完成 | 2026-08-03 | 2026-08-03 | Codex / P0 | 26 tests + 17 smoke subtests；覆盖率 54%；lint/type check 通过 |
+| P1 配置与数据库 | 完成 | 2026-08-03 | 2026-08-03 | Codex / P1 | PG16 upgrade/downgrade/re-upgrade、Redis 与真实 readiness 通过 |
+| P2 认证与会话 | 完成 | 2026-08-03 | 2026-08-03 | Codex / P2 | Argon2id、Cookie、轮换/重放、Origin、Redis 限流与 single-flight 通过 |
+| P3 多租户隔离 | 完成 | 2026-08-03 | 2026-08-03 | Codex / P3 | 四类业务资源、任务轮询器、对象路径及跨用户 404 矩阵通过 |
+| P4 多 API 凭据与映射 | 完成 | 2026-08-03 | 2026-08-03 | Codex / P4 | 加密 CRUD、模型、SSRF、映射版本、轮换与设置页矩阵通过 |
+| P5 Provider 与声明式引擎 | 完成（P5-17 外部阻塞） | 2026-08-03 | 2026-08-03 | Codex / P5 | Microflow/兼容/声明式 contract 与统一 PG 任务链通过；Volcengine 待正式资料 |
+| P6 独立 Worker | 完成 | 2026-08-03 | 2026-08-03 | Codex / P6 | 独立服务、SKIP LOCKED 租约、幂等最终化、崩溃恢复与禁用凭据续跑通过 |
+| P7 媒体安全 | 完成 | 2026-08-03 | 2026-08-03 | Codex / P7 | 流式/解码/限额、私有下载、存储后端固化、tombstone 清理与攻击矩阵通过 |
+| P8 前端与 E2E | 完成 | 2026-08-03 | 2026-08-03 | Codex / P8 | 首次配置 fake provider 全流程、令牌刷新/草稿、跨用户与 390px 浏览器矩阵通过 |
+| P9 安全与运维 | 完成 | 2026-08-03 | 2026-08-03 | Codex / P9 | 管理审计、Redis 限流、安全头、JSON 日志、Web 多进程/Worker 私网指标、告警规则、零高危扫描与 DAST 通过 |
+| P10 迁移与上线 | 离线完成（3 项生产外部阻塞） | 2026-08-03 | | Codex / P10 | P10-01～09、全部可离线项与完整 Compose/staging 门槛通过；P10-10～12 等待生产切流、灰度、域名/CA/告警联系人 |
 
 状态只在退出门槛全部通过后改为“完成”。部分代码已写但未验证时仍为“进行中”。
 
@@ -979,6 +979,147 @@ ADR-000：标题
 - 验证结果：两份计划的产品定义、施工任务和工期已同步。
 - 已知问题：声明式引擎不能覆盖 OAuth、复杂签名、WebSocket/SSE、分片上传及多阶段协议，这些场景仍需专用适配器。
 - 下一步：仍从 P0-01 开始，P4/P5 按更新后的三级体系实施。
+
+### 2026-08-03 — P0-01 冻结工具链与测试基线
+
+- 修改：记录当前开发工具链和未改代码前的测试基线；未修改运行时代码和数据。
+- 迁移：无。
+- 验证命令：`python --version`；`uv --version`；`ffmpeg -version`；`$env:PYTHONPATH='.'; uv run --with pytest pytest -q`；`uv run --with pytest --with pytest-cov pytest --cov=app --cov=main --cov-report=term-missing -q`。
+- 验证结果：Python 3.12.10、uv 0.11.26、FFmpeg 8.1.1；15 项测试全部通过（2.62 秒）；基线覆盖率 25%（1928 statements，1447 missed）。覆盖率运行使用 uv 隔离环境中的 Python 3.12.13，不改变项目锁定依赖。
+- 已知问题：现有路由、Worker 与大部分数据库 CRUD 尚无覆盖；`main` 未被基线套件导入。P0 后续任务补齐关键行为护栏。
+- 下一步：执行 P0-02，生成端点清单并增加最小烟雾测试。
+
+### 2026-08-03 — P0-02～P0-04 API 与核心行为回归护栏
+
+- 修改：冻结 22 个 API 操作清单；增加全部现有端点的安全烟雾请求；覆盖任务 submission key/指纹幂等、未知提交状态、转存锁回收、取消、Worker 防重入与单次媒体入库；覆盖对话、消息和媒体 CRUD、统计及元数据合并。
+- 迁移：无；测试均使用临时 SQLite 数据库。
+- 验证命令：`$env:PYTHONPATH='.'; uv run pytest -q tests/test_task_lifecycle.py tests/test_repository_crud.py tests/test_api_smoke.py tests/test_offline_guard.py`。
+- 验证结果：11 项测试及 17 个端点子用例全部通过（9.60 秒）。
+- 已知问题：此处冻结的是升级前兼容行为；P2/P3/P5 引入认证、多租户和统一 Provider 后必须同步升级断言，不能保留 `local_user` 契约。
+- 下一步：执行 P0-05～P0-07，建立静态检查、离线 fixture 和开发说明。
+
+### 2026-08-03 — P0-05～P0-07 开发质量与离线测试环境
+
+- 修改：增加锁定的 pytest/coverage/Ruff/mypy 开发依赖；启用低噪声正确性规则和首批 3 个模块的 mypy；增加 `.env.test`、外部 TCP 默认阻断 fixture 及其负向测试；README 中英文版补充测试命令；将 3 个裸异常捕获收窄为解析相关异常。
+- 迁移：无。
+- 验证命令：`uv run ruff check .`；`uv run mypy`；`$env:PYTHONPATH='.'; uv run pytest -q`；`uv run pytest --cov=app --cov=main --cov-report=term-missing -q`。
+- 验证结果：Ruff 全仓通过；mypy 首批范围通过；26 项测试和 17 个子用例通过（17.42 秒）；覆盖率 54%（1971 statements，912 missed）；外部 TCP 负向测试通过，默认套件未访问真实 Microflow、OSS、ImgBB 或 TempFile。
+- 已知问题：mypy 仍按计划逐目录扩大；`main.py` 的 dotenv 前置导入暂时精确忽略 E402，将在 P1 app factory/Pydantic Settings 改造中移除。
+- 下一步：进入 P1-01，建立分环境生产配置边界与应用工厂。
+
+### 2026-08-03 — P1-01～P1-09 配置、应用工厂与数据基础
+
+- 修改：配置迁移为 Pydantic Settings 并对 production 的 PostgreSQL URL、JWT、Fernet、HTTPS Origin 和独立 Worker 边界 fail-fast；新增可注入的 FastAPI app factory、SQLAlchemy AsyncSession 事务依赖、业务 baseline ORM/Repository、Redis manager、`/health/live` 与 `/health/ready`；旧 SQLite 路由继续经兼容入口运行；mypy 扩大到 16 个新/基础模块。
+- 迁移：新增 Alembic `0001_business_baseline`，在 PostgreSQL 16 创建 conversations、tasks、chat_messages、media_library 及外键、检查约束、唯一约束和查询索引；生产启动不自动改表。
+- 验证命令：`uv run alembic upgrade head`；`uv run alembic check`；`uv run alembic downgrade base`；再次 `uv run alembic upgrade head`；`uv run pytest -q`（注入 `TEST_DATABASE_URL`、`TEST_REDIS_URL`）；`uv run ruff check .`；`uv run mypy`。
+- 验证结果：PG 首次 upgrade 成功；downgrade 后 4 张业务表计数为 0，再次 upgrade 后为 4；Alembic 无模型漂移；真实 PostgreSQL Repository、Redis、readiness 集成通过；全套 34 项测试和 17 个子用例通过（18.40 秒），覆盖率 58%；Ruff 和 16 模块 mypy 通过。
+- 已知问题：baseline 的 `user_id` 暂为旧兼容字符串，按 P2/P3 迁移到 users UUID 外键；Web 内嵌轮询器仍只在 development 兼容启用，P6 将彻底移除。
+- 下一步：进入 P2-01，增加用户、会话和安全审计模型与迁移。
+
+### 2026-08-03 — P2-01～P2-10 认证、会话、Origin 与前端登录
+
+- 修改：新增用户、轮换会话和安全审计模型；实现 NFKC/casefold 标识规范化、密码策略与 Argon2id、15 分钟 JWT access cookie、7 天不透明 refresh cookie（数据库仅 HMAC-SHA256）、注册/用户名或邮箱登录/刷新/单登出/全登出/`me`；旧 refresh 重放会撤销整个 session family；业务 API 统一加认证依赖；增加同源 Origin 中间件、Redis 登录/注册限流、登录注册页面、全局 `apiFetch` 与并发刷新 single-flight；管理员脚本不接受密码命令行参数。
+- 迁移：新增 `0002_authentication`，创建 users、user_sessions、security_audit_events 及唯一键、外键、会话族/过期/审计索引。
+- 验证命令：`uv run alembic upgrade head`；`uv run alembic check`；`uv run alembic downgrade -1` 后再次 upgrade；`uv run python -m scripts.create_admin --help`；`uv run ruff check .`；`uv run mypy`；注入真实 PG/Redis 后 `uv run pytest -q` 与 coverage 套件。
+- 验证结果：认证迁移 upgrade/downgrade/upgrade 成功且无漂移；管理员 CLI 仅暴露 username/email 参数；43 项测试和 28 个子用例全部通过（33.98 秒），覆盖率 58%；开发/生产 Cookie 属性、过期、禁用、无枚举错误、重放撤销、限流、Origin 和两个并发 401 仅一次 refresh 均通过；Ruff 与 27 模块 mypy 通过。
+- 已知问题：业务路由当前只完成入口认证，内部仍有 `local_user` 与仅按资源 ID 查询；P3 将迁移用户 UUID 外键并完成所有权过滤。
+- 下一步：执行 P3-01，迁移业务表用户归属并替换 legacy Repository/路由。
+
+### 2026-08-03 — P3-01、P3-05 UUID 归属与对话/消息隔离
+
+- 修改：四张业务 ORM 表的 `user_id` 改为 `users.id` UUID 外键；BusinessRepository owner 参数改为 UUID；对话/消息 API 从 legacy SQLite 路由切换到 AsyncSession，并对列表、单资源、修改、删除、task 引用和 media 附件引用同时过滤资源 ID 与当前用户；前端对话 API 不再发送 user_id query。
+- 迁移：新增 `0003_tenant_ownership`，空 PostgreSQL baseline 上转换 conversations/tasks/chat_messages/media_library owner 类型和外键，并把任务提交唯一约束改为 `(user_id, submission_key)`；若检测到已写入的预发布业务行则明确中止，要求 P10 迁移命令显式指定 legacy owner。
+- 验证命令：`uv run alembic upgrade head`；`uv run alembic check`；注入真实 PG/Redis 后 `uv run pytest -q tests/test_auth.py tests/integration/test_postgres_repository.py`；`uv run ruff check .`；`uv run mypy`。
+- 验证结果：迁移成功且 Alembic 无漂移；双用户对话列表、消息读取、改名、创建消息和删除越权均返回 404；13 项相关测试通过（21.64 秒）；Ruff 与 28 模块 mypy 通过。
+- 已知问题：P3 尚未达到退出门槛；tasks、media、Worker 和旧 SQLite 兼容仓储仍含 `local_user`，且物理对象路径尚未统一。
+- 下一步：执行 P3-02～P3-04 的任务/媒体路由与仓储显式 owner 改造，再完成存储路径和完整跨用户矩阵。
+
+### 2026-08-03 — P3-02～P3-09 多租户完整隔离
+
+- 修改：删除运行时代码和测试中的固定本地用户；SQLite 兼容仓储的任务、对话、消息、媒体接口全部要求显式 owner 且查改删同时过滤资源 ID/user ID；任务路由仅从认证依赖取 owner，Worker 仅从任务记录取 owner；媒体上传/生成/缩略图对象键统一为 `users/{user_id}/{category}/{server_uuid}`；客户端 owner 字段从 schema/请求中删除并设置 `extra=forbid`；移除未挂载的旧对话/媒体路由和公开 outputs 静态挂载。普通接口没有任何管理员跨用户捷径。
+- 迁移：复验 `0003_tenant_ownership`；PostgreSQL 四张业务表 NULL owner 与 orphan owner 均为 0。
+- 验证命令：`rg "local_user|_LOCAL_USER" app tests`；`uv run alembic upgrade head`；`uv run alembic check`；注入真实 PG/Redis 后 `uv run python -m pytest -q`；`uv run ruff check app tests`；`uv run mypy`；数据库 owner 完整性 SQL。
+- 验证结果：固定 owner 扫描零命中；列表、读取、状态更新、修改、删除、内容下载、task/media 引用及取消的双用户负向矩阵统一 404；客户端伪造 `user_id` 返回 422；46 项测试和 28 个子用例通过（56.89 秒），新增隔离定向集 24 项通过（45.35 秒）；Ruff 与 29 模块 mypy 通过；Alembic 无模型漂移。
+- 已知问题：生产任务执行仍使用 legacy 任务实现，P5 会将其接入统一 PostgreSQL Provider/TaskService；P3 已保证该兼容链路所有读写显式按 owner 隔离。未提供管理员跨用户业务读取接口，未来此类能力必须经独立 admin router、`require_admin` 和审计事件实现。
+- 下一步：进入 P4-01，实施每用户多凭据加密存储、凭据检测与模型映射。
+
+### 2026-08-03 — P4-01～P4-12 多凭据、加密、SSRF 与映射管理
+
+- 修改：新增每用户多凭据和模型 CRUD、软删除/密钥覆盖/单默认项、固定掩码响应、用户配置状态、提供商白名单与能力目录；移除会把全局密钥写入 `.env` 的旧浏览器接口；实现版本化 Fernet keyring、只读 HEAD 连接测试、HTTPS 443/公网 DNS/重定向逐跳复检；设置页支持提供商动态入口、模型、默认项、测试、兼容协议和自定义 REST 能力边界，密钥输入不绑定前端状态且提交后清空。
+- 迁移：新增 `0004_credentials_and_mappings`，创建 `user_api_credentials`、`user_api_models`、`provider_mappings`；活跃名称和每用户默认凭据使用部分唯一索引，映射按用户/公共模板分别保证 `(protocol_key, version)` 唯一。
+- 安全：`extra_config` 禁止 token/secret/password/cookie/authorization 等敏感字段；声明式映射使用 `extra=forbid` 严格 Schema，拒绝环境变量、执行表达式、TLS 关闭、未知占位符、凭据正文和超过 3 次重试；连接测试异常不回显异常文本。新增 `scripts.rotate_encryption_key`，新密钥仅从环境变量读取，支持 dry-run、1～1000 批量和可恢复重复执行。
+- 验证命令：PG 上 `alembic downgrade 0003_tenant_ownership`、`upgrade head`、`alembic check`；注入真实 PG/Redis 后 `uv run python -m pytest -q`；P4 定向测试；`uv run ruff check app tests scripts migrations`；`uv run mypy`；`uv run python -m scripts.rotate_encryption_key --help`；明文/旧接口静态扫描。
+- 验证结果：迁移回滚/重升成功且无漂移；两凭据/名称/默认约束、密钥覆盖与软删除、模型管理、跨用户查看/测试/修改/删除 404、加密轮换 dry-run/执行/幂等均通过；SSRF 覆盖 IPv4/IPv6 loopback、私网、DNS、云元数据和私网重定向；完整套件 60 项和 49 个子用例通过（79.91 秒），P4 定向 12 项和 11 个子用例通过；Ruff 与 34 模块 mypy 通过。
+- 已知问题：真实 Microflow/正式 Volcengine 凭据未提供，因此只执行 fake probe 和完全离线安全测试，未创建任何收费任务。P5 将把现有 Microflow 调用迁入统一适配器，并实现声明式执行沙箱的 contract tests。
+- 下一步：进入 P5-01，定义统一 Provider 协议并迁移任务 API。
+
+### 2026-08-03 — P5-01～P5-16 统一 Provider、任务协议与声明式引擎
+
+- 修改：定义统一请求/状态/能力/错误协议和 `VideoProvider`；Microflow 与固定兼容协议通过按凭据构造的适配器运行，删除全局可变 `volcano_api` 和旧 SQLite 任务路由；任务 API 切换到 PostgreSQL，强制 owned credential/model、显式收费确认、能力预检和 user+credential 指纹；前端从 `/api/task-options` 渲染用户凭据/模型能力。移除平台预算/费用拒绝配置，采用 BYOK。
+- 迁移：新增 `0005_provider_task_ownership`，tasks 固化 credential/provider/upstream model/upstream task、非敏感快照、mapping id/version 和脱敏 payload，移除旧 `volcano_task_id` 与 raw 请求/响应列并增加用户/凭据/上游索引。
+- 声明式引擎：支持 Bearer/Header Key、JSON/urlencoded/multipart、异步轮询、简单 JSONPath、状态映射、取消、超时、1 MiB JSON 响应上限和最多 3 次只读重试；创建请求永不自动重试。新增脱敏预览、OpenAPI/样例保守草稿导入和用户确认的 running/succeeded/failed 样例验证；未经 flow_verified + enabled 的映射不能创建任务。
+- 验证命令：PG 上 `alembic downgrade 0004_credentials_and_mappings`、`upgrade head`、`alembic check`；真实 PG/Redis 全套 pytest；Microflow、fake、兼容与声明式 contract 定向测试；Ruff、mypy、全局 provider/raw/cost 入口扫描。
+- 验证结果：迁移回滚/重升成功且无漂移；收费确认、幂等、未知提交、状态、取消、跨用户 404 和密钥脱敏通过；声明式创建/查询/取消、无重试创建、无效 JSON、恶意映射、预览/导入/版本冻结/样例验证通过；完整套件 59 项和 50 个子用例通过（59.87 秒），静态检查通过。
+- 外部阻塞：P5-17 的正式 VolcengineProvider 未宣称支持；需要正式 API 文档、测试账号和明确的非收费测试方法。现有代码不会猜测协议或进行付费探测。
+- 下一步：进入 P6-01，增加独立 Worker、PostgreSQL 租约和崩溃恢复。
+
+### 2026-08-03 — P6-01～P6-09 独立 Worker、租约与恢复
+
+- 修改：彻底移除 Web lifespan 轮询器，新增独立 `worker_main.py` 与 compose worker service；使用 PostgreSQL `FOR UPDATE SKIP LOCKED`、过期租约和 due-time 领取；成功任务先进入带长租约的 finalizing，视频/缩略图采用任务 UUID 确定性路径，生成媒体以部分唯一索引防重复；提供有上限指数退避、最大尝试次数、优雅停机和错误脱敏。禁用凭据仍可完成已运行任务，运行中引用会阻止安全删除。
+- 迁移：新增 `0006_worker_leases`，增加 `lease_owner`、`lease_expires_at`、`next_poll_at`、`attempt_count`、`last_provider_error`、due 索引和每任务唯一 generated media 索引。
+- 验证命令：PG 上 `alembic downgrade 0005_provider_task_ownership`、`upgrade head`、`alembic check`；`docker compose config --quiet`；真实 PG 双 session Worker 定向测试；`uv run python -m pytest -q`；Ruff、mypy。
+- 验证结果：迁移降级/重升成功且无漂移，compose 可解析；双 Worker 仅一个领取、过期租约恢复、重复最终化仅一条媒体/一组确定性对象、禁用凭据续跑、重试封顶与错误脱敏、预停机不领取均通过；全套 60 项、2 项按环境跳过和 50 个子用例通过（65.84 秒），Worker 定向 5 项通过；Ruff/mypy 通过。
+- 已知问题：正式上游任务仍受 P5-17 外部资料/凭据阻塞；未调用任何收费接口。缩略图失败不会遮蔽有效视频，后续 cleanup/repair job 可按确定性路径安全补建。
+- 下一步：进入 P7-01，重构流式上传、真实媒体验证、私有下载和 tombstone 清理。
+
+### 2026-08-03 — P7-01～P7-08 上传、媒体与存储安全
+
+- 修改：上传按 1 MiB chunk 流式写入随机临时文件，在对应类型上限前终止；以文件魔数识别 JPEG/PNG/WebP/MP4/MP3/WAV，再用 Pillow 或 ffprobe 完整解码，校验像素数、视频时长和分辨率。最终对象键完全由服务端生成并原子落盘/从文件流入 OSS；任务引用的路径必须反查为当前用户未删除的媒体记录。浏览器下载只经 owner-scoped `/api/media/{id}/content`，OSS 给上游使用 15 分钟 HTTPS 签名 URL，不再提供公开 outputs/公共 URL helper。
+- 存储与删除：媒体记录固化 `storage_backend`，避免开启 OSS 后误读本地生成结果；删除改为即时隐藏的 tombstone 与审计事件，独立 Worker 用可过期 cleanup lease 删除对象，失败仅记录错误类型并指数退避重试。第三方 ImgBB/TempFile 默认关闭，显式启用时生成器显示隐私提示。
+- 迁移：新增 `0007_media_tombstones`（删除时间、cleanup 状态/尝试/下一次执行/错误/租约和 due 索引）与 `0008_media_storage_backend`（每对象 local/oss 后端）。
+- 验证命令：PG 上 `alembic downgrade 0006_worker_leases`、`upgrade head`、`alembic check`；媒体安全/认证/Worker 定向测试；真实 PG/Redis `uv run python -m pytest -q`；Ruff、mypy。
+- 验证结果：两次迁移降级/重升成功且无漂移；路径遍历、盘符、伪造 MIME/扩展名、截断图片、像素炸弹、超限无残留、视频限制、跨用户下载/删除、删除失败脱敏审计与成功重试均通过；全套 65 项、2 项按环境跳过和 53 个子用例通过（60.59 秒），Ruff/mypy 通过。
+- 已知问题：正式 OSS 账号未提供，因此 OSS put/get/delete/sign 使用离线 mock 与代码路径验证，未访问真实存储；本地私有存储链路完成实际文件测试。
+- 下一步：进入 P8-01，完成首次使用引导、统一前端错误处理、Playwright E2E 和移动端/可访问性检查。
+
+### 2026-08-03 — P8-01～P8-10 前端整合与端到端体验
+
+- 修改：登录后全局导航显示账号、设置、退出与管理员入口；首次用户获得无跳转的 API 配置引导；设置页完成凭据/模型新增、编辑、启停、默认和危险删除确认；生成器由服务端能力矩阵驱动显式凭据/模型参数。统一常见 HTTP 错误文案，移除前端 owner 参数；修复任务创建响应仍读取旧 `task_id` 导致无法轮询、初始化期间首页竞态覆盖用户导航、access token 过期后的草稿恢复、移动端退出入口、确认弹窗语义和移动端按钮可读名称。登录页补齐全局 border-box，390px 不再横向裁切。
+- 迁移：无。
+- 验证命令：`node --test tests/js/auth_singleflight.test.mjs`；真实 PostgreSQL/Redis 下 `uv run python -m pytest -q`；`$env:RUN_BROWSER_E2E='1'; uv run python -m pytest tests/e2e/test_product_flow.py -q`；`uv run ruff check .`；`uv run mypy`；应用内浏览器桌面/390×844 目视与 `scrollWidth` 检查；`rg "user_id|local_user" app/static app/template --glob '!lib/**'`。
+- 验证结果：静态检查与 37 文件类型检查通过；全套 67 项、1 项按环境跳过和 53 个子用例通过；Playwright fake provider 全流程 1 项通过。注册→首次配置→创建→Worker 转存→媒体→退出、access 失效单次刷新和草稿恢复、第二用户任务/媒体空列表与跨用户媒体 404、移动端无溢出均通过；应用内浏览器把登录页 390px `scrollWidth` 从 425 修复并复验为 390；前端未发现 `user_id`/`local_user` owner 输入。
+- 已知问题：E2E 使用本地 fake provider 和 mock 凭据探测，未产生真实上游费用；正式 Provider smoke 仍需外部测试凭据并保持人工授权。Playwright/uvicorn 上游依赖各有一条 websockets 弃用警告，不影响功能。
+- 下一步：进入 P9-01，实施管理员、安全加固、结构化日志、指标和离线安全扫描。
+
+### 2026-08-03 — P9-01～P9-11 管理、安全加固与可观测性
+
+- 修改：新增管理员统计、用户搜索、禁用/恢复/软删除和审计查询，危险操作强制前后端二次确认，禁止自禁用/自删除并用行锁保护最后一个活动管理员；禁用/删除同步撤销会话。注册、登录、创建任务、上传和凭据测试均使用 Redis 原子 Lua 限流。新增全局请求体、并发和超时限制，以及 request ID、CSP、HSTS、nosniff、Referrer、frame、Permissions 和 COOP 响应头。
+- 可观测性：日志改为 stdout 结构化 JSON，记录 request ID、哈希用户、任务、provider 和时延；只允许白名单结构化字段并统一脱敏。Prometheus 暴露请求/错误/时延、队列、Worker 租约/结果/时延、DB 池、Redis、数据库和存储状态，生产指标端点必须使用 Bearer token。异常告警仅发送最小诊断字段，递归过滤 Cookie、Authorization、API Key、密码、token、提示词和媒体 URL；移除旧 Microflow 日志中的提示词片段。
+- 安全与合规：依赖升级到无已知漏洞的锁定版本；新增可重复的 `scripts/security_scan.py`（pip-audit、Bandit 高危、detect-secrets 审阅门禁）和 `scripts/basic_dast.py`。登录及工作区公开链接到服务条款、隐私政策、内容规则和数据删除说明，并在 `docs/` 保存部署方审阅基线。
+- 迁移：无；P9 复用 users 的活动/管理员/软删除字段和现有安全审计表。
+- 验证命令：`uv run ruff check .`；`uv run mypy`；`uv run python scripts/security_scan.py`；本地隔离服务上 `uv run python scripts/basic_dast.py --base-url http://127.0.0.1:8766`；真实 PG/Redis 下 `uv run alembic upgrade head && uv run alembic current` 与 `uv run python -m pytest -q`；`RUN_BROWSER_E2E=1 uv run python -m pytest -q tests/e2e/test_product_flow.py`。
+- 验证结果：Ruff 与 40 文件 mypy 通过；pip-audit 无已知漏洞，Bandit 无高危，秘密扫描只有 17 个已审阅的文档示例/假测试夹具命中；基础 DAST 通过；PostgreSQL 位于 `0008_media_storage_backend (head)`；完整套件 71 项、1 项按环境跳过和 53 个子用例通过（133.73 秒），Playwright fake provider E2E 1 项通过。真实 Redis Lua 原子限流和 retry window 已由集成测试验证；抽样日志与告警不含测试秘密。
+- 已知问题：CSP 为兼容当前本地 Tailwind runtime 与 Alpine 表达式仍最小范围允许 inline/eval，不能在未迁移构建链前移除；正式告警 webhook、生产域名和凭据属于部署外部配置，离线使用空 sink 验证，未发送外部请求。隔离测试环境使用新 lock；用户现有 8001 开发进程锁定默认 `.venv` 的 cryptography 文件，未中断该用户进程，部署镜像和新环境不受影响。
+- 下一步：进入 P10-01，完成 Nginx/TLS compose、SQLite 数据迁移、备份恢复、负载测试和 staging 上线演练。
+
+### 2026-08-03 — P10-01～P10-12 容器化、迁移、恢复与上线演练
+
+- 修改：新增锁定 `uv.lock` 的多阶段非 root 应用镜像、独立 PostgreSQL 16.14 最小降权镜像，以及 PostgreSQL/Redis/Web/Worker/Nginx/一次性媒体卷初始化的完整 Compose。应用镜像固定 Python 3.12.13、FFmpeg/libav 8.1.2、SQLite 3.53.4 和修订后的 libsndfile；四个最终镜像经 Docker Scout 复扫均为 0 Critical/0 High。Nginx 配置 TLS、HTTP 跳转、上传/连接/请求速率限制、代理超时、安全头、静态缓存和健康检查；全部服务使用 `local` 日志驱动按 20 MiB × 30 文件轮转。生产秘密清单、分离备份口令、systemd 每日备份 timer、部署/运维/上线清单同步完成。
+- 数据与恢复：新增只读 SQLite→PostgreSQL 迁移器，支持 checksum、dry-run、批次、确定性 ID、owner 校验、幂等、精确 manifest 回滚和 re-import，且不迁移 raw provider request/response。新增 PostgreSQL custom dump 与媒体 tar 的 scrypt + AES-256-GCM 流式加密、认证校验、显式恢复、保留期清理和媒体 missing/orphan/非法路径 inventory。无新业务 Schema；目标数据库仍为 `0008_media_storage_backend`。
+- 运行时：增加可配置数据库连接池、生产注册关闭、写冻结 503、独立 Worker DB/Redis/存储健康检查和媒体命名卷 UID 10001 初始化。完整 Compose 实测发现并修复虚拟环境 shebang 迁移与首次命名卷 root 属主问题；最终 PostgreSQL、Redis、Web、Worker、Nginx 全部 healthy，HTTPS readiness 200，管理员登录→身份→列表→退出→失效为 200/200/200/204/401，注册关闭为 `registration_disabled` 403，受保护 Metrics 有/无 token 为 200/401。
+- staging 演练：SQLite 四类业务记录 dry-run/import/verify/精确 rollback/re-import/幂等通过，raw provider sentinel 为 0；加密 PostgreSQL 备份恢复到独立数据库后 users/conversation/task/message/media 为 `1|1|1|1|1`，媒体恢复 SHA-256 与源一致。负载测试覆盖登录、任务/媒体列表、上传和轮询，共 110 请求、0 错误、40.44 req/s，最差 P95 606.87 ms（门槛 2,000 ms）；初始基线为 2 Web、每进程 pool 10 + overflow 20、1 Worker、batch 10。
+- 验证命令：`docker compose --env-file <staging.env> config --quiet`；`docker compose run --rm web alembic upgrade head`；`docker compose up -d web worker nginx`；`uv run python -m scripts.basic_dast --base-url https://localhost:18443 --ca-file <staging-cert>`；`docker scout cves local://<image> --only-severity critical,high`；`uv run ruff check .`；`uv run mypy`；`uv run python -m scripts.security_scan`；注入真实测试 PG/Redis 后 `uv run python -m pytest -q`；`node --test tests/js/auth_singleflight.test.mjs`；`RUN_BROWSER_E2E=1 uv run python -m pytest -q tests/e2e/test_product_flow.py`；`uv run alembic current && uv run alembic check`。
+- 验证结果：Alembic 可从空库顺序升级到 `0008_media_storage_backend (head)` 且无模型漂移；Ruff 全仓与 40 文件 mypy 通过；依赖审计无已知漏洞、Bandit 无高危、秘密扫描仅 18 个已审阅 fixture/example 命中；HTTPS DAST 通过；最终完整套件 75 项、1 项默认 E2E 跳过和 53 个子用例通过（147.11 秒），JS 1 项通过，Playwright fake provider E2E 1 项通过（44.74 秒）。应用/PostgreSQL/Redis/Nginx 最终镜像摘要前缀分别为 `6073f5f72630`、`6d2de3b9c6f1`、`6ab0b6e73817`、`97d490c12ba5`，均为 0C/0H；应用同时为 0M/0L。
+- 外部阻塞：P10-10～12 尚需部署方提供真实旧生产数据面与切流窗口、生产域名和 CA 证书、告警 webhook 与具名联系人、命名灰度用户和观察时长，并明确授权任何真实/可能收费的 provider smoke。P5-17 仍需正式 Volcengine 文档、测试凭据和非收费验证方法。未提交任何真实上游视频任务，注册保持关闭。
+- 下一步：部署方补齐上述外部条件后，按 `docs/GO_LIVE_CHECKLIST.md` 执行生产冻结、最终备份/迁移、命名灰度和观察；所有生产证据签字前，P10 不标记“完成”。
+
+### 2026-08-03 — 最终完成审计补充
+
+- 审计修正：新增 `/help` BYOK/非收费测试/费用确认/协议边界指南与 `/faq`，并从登录页、工作区和设置页公开链接；旧运维清单逐项区分 staging 已验证与真实生产外部条件。
+- 可观测性补强：Web 两个 Uvicorn 进程使用 Prometheus multiprocess 聚合；独立 Worker 在 Compose 私网 `:9100` 暴露租约、结果、时延和 `seedance_worker_up`，不经 Nginx/主机发布。新增存储总量/剩余量/剩余比例、可加载的 Prometheus 主机/DB/队列/重试/磁盘/备份/证书规则，以及备份 timer 原子写入 node-exporter textfile 的工具。
+- 最终运行证据：五个长期 Compose 服务全部 healthy；`/help`、`/faq`、HTTPS readiness 和带 token metrics 为 200，无 token metrics 为 401；Worker 指标为 200 且 `seedance_worker_up=1`；Web 聚合产生 8 个 multiprocess 文件并无 `pid` 标签；五服务实配日志均为 `local/20m/30`。
+- 供应链记录：最终可构建镜像保持精确基础 digest 与精确安全包版本并已复扫。尝试四次拉取已发布的 `python:3.12.13-alpine3.24` 均被本机 DaoCloud 镜像代理在同一 blob 上 EOF 阻断，因此未把未经本地构建/扫描的替代基线写入仓库；后续维护窗口应在注册表恢复后重新评估稳定分支，但这不改变当前 0C/0H 门禁结果。
+- 完成证据与唯一剩余外部条件统一见 `docs/COMPLETION_AUDIT_2026-08-03.md`；没有提交任何真实或可能收费的上游视频任务。
 
 ---
 

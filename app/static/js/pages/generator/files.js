@@ -368,7 +368,7 @@ window.AppModules.generator_files = {
             formData.append('file', file);
             formData.append('file_path', fileName);
             
-            const res = await fetch('/api/upload', {
+            const res = await window.apiFetch('/api/upload', {
                 method: 'POST',
                 body: formData
             });

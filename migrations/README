@@ -1,0 +1,2 @@
+Production schema migrations. Run `uv run alembic upgrade head`; application
+startup never mutates the PostgreSQL schema automatically.

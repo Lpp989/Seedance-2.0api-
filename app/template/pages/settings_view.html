@@ -1,0 +1,26 @@
+<template x-if="currentView === 'settings'">
+<section class="flex-1 p-8 overflow-y-auto"><div class="max-w-6xl mx-auto space-y-6">
+    <div><h2 class="text-xl font-bold text-indigo-100">API 与模型设置</h2><p class="text-xs text-slate-500 mt-1">每套凭据仅属于当前账号；密钥只可覆盖，永不回显。配置前请阅读 <a href="/help" target="_blank" rel="noopener" class="text-primary">使用指南</a>；故障说明见 <a href="/faq" target="_blank" rel="noopener" class="text-primary">FAQ</a>。</p></div>
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="space-y-3"><div class="flex justify-between"><h3 class="text-sm font-bold">已保存配置</h3><button @click="newCredential()" class="text-xs text-primary">新增</button></div>
+            <template x-for="item in credentials" :key="item.id"><div class="p-4 rounded-xl border border-white/10 bg-surface-container-low">
+                <div class="flex justify-between"><div><p class="font-bold text-sm" x-text="item.name"></p><p class="text-[10px] text-slate-500" x-text="item.provider_type + ' · ' + item.base_url"></p></div><span class="text-xs text-green-400" x-text="item.is_default ? '默认' : item.key_mask"></span></div>
+                <div class="mt-3 flex flex-wrap gap-3 text-xs"><button type="button" @click="editCredential(item)" class="text-primary">编辑/模型</button><button type="button" @click="testCredential(item)" class="text-primary">非收费测试</button><button type="button" @click="toggleCredential(item)" class="text-primary" x-text="item.is_enabled ? '禁用' : '启用'"></button><button type="button" x-show="!item.is_default" @click="makeDefault(item)" class="text-primary">设为默认</button><button type="button" @click="removeCredential(item)" class="text-error">删除</button></div>
+            </div></template><p x-show="credentials.length===0" class="text-sm text-slate-500">尚未配置 API。</p>
+        </div>
+        <div class="p-5 rounded-xl border border-white/10 bg-surface-container-low space-y-3">
+            <h3 class="text-sm font-bold" x-text="selectedCredential ? '编辑配置' : '新增配置'"></h3>
+            <label class="block text-xs text-slate-300">配置名称<input id="credential-name" x-model.trim="credentialForm.name" placeholder="例如：主账号" class="mt-1 w-full rounded-lg bg-surface-container px-3 py-2 text-sm"></label>
+            <label class="block text-xs text-slate-300">提供商<select id="credential-provider" x-model="credentialForm.provider_type" class="mt-1 w-full rounded-lg bg-surface-container px-3 py-2 text-sm"><template x-for="p in providersCatalog" :key="p.key"><option :value="p.key" x-text="p.name"></option></template></select></label>
+            <label class="block text-xs text-slate-300">API 地址<input id="credential-base-url" x-model.trim="credentialForm.base_url" type="url" placeholder="https://api.example.com" class="mt-1 w-full rounded-lg bg-surface-container px-3 py-2 text-sm"></label>
+            <label x-show="credentialForm.provider_type === 'custom_rest'" class="block text-xs text-slate-400">声明式映射 ID<input x-model.trim="credentialForm.extra_config.mapping_id" placeholder="保存并验证后的 mapping UUID" class="mt-1 w-full rounded-lg bg-surface-container px-3 py-2 text-sm"></label>
+            <label class="block text-xs text-slate-300">API Key<input id="credential-api-key" x-ref="credentialKey" type="password" autocomplete="new-password" :placeholder="selectedCredential ? '留空保持原密钥；填写则覆盖' : '仅在保存时读取'" class="mt-1 w-full rounded-lg bg-surface-container px-3 py-2 text-sm"></label>
+            <label class="text-xs"><input type="checkbox" x-model="credentialForm.is_default"> 设为默认</label>
+            <button type="button" @click="saveCredential()" :disabled="credentialBusy" class="w-full rounded-lg bg-primary text-on-primary py-2 text-xs font-bold">安全保存</button><p role="status" aria-live="polite" class="text-xs text-slate-400" x-text="credentialMessage"></p>
+            <div x-show="selectedCredential" class="border-t border-white/10 pt-4 space-y-2"><h4 class="text-xs font-bold">模型映射</h4><template x-for="m in credentialModels" :key="m.id"><div class="flex items-center justify-between gap-2 text-xs"><span x-text="m.display_name + ' → ' + m.upstream_model"></span><span><button type="button" @click="toggleModel(m)" class="mr-2 text-primary" x-text="m.is_enabled ? '禁用' : '启用'"></button><button type="button" @click="removeModel(m)" class="text-error">删除</button></span></div></template>
+                <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2"><label class="text-[10px]">显示名<input id="model-display-name" x-model="modelForm.display_name" class="mt-1 w-full bg-surface-container px-2 py-1 text-xs"></label><label class="text-[10px]">上游 model<input id="model-upstream-id" x-model="modelForm.upstream_model" class="mt-1 w-full bg-surface-container px-2 py-1 text-xs"></label><button type="button" @click="addCredentialModel()" class="self-end text-primary text-xs">添加</button></div>
+            </div>
+        </div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-4"><div class="p-4 rounded-xl border border-white/10"><h3 class="font-bold text-sm">兼容协议</h3><p class="text-xs text-slate-500 mt-1">选择平台明确支持的 REST/JSON 协议，仅填写地址、密钥和模型。</p></div><div class="p-4 rounded-xl border border-white/10"><h3 class="font-bold text-sm">自定义 REST（声明式）</h3><p class="text-xs text-slate-500 mt-1">支持常规 HTTPS REST/JSON；不支持用户代码、OAuth、复杂签名、WebSocket/SSE、分片上传或多阶段协议。</p></div></div>
+</div></section></template>

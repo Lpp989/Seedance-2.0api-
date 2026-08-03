@@ -17,6 +17,9 @@ window.AppModules.generator = {
 
         let state = {
             promptText: '',
+            taskOptionsLoaded: false,
+            needsCredentialSetup: false,
+            _draftWatchersInstalled: false,
             attachments: [],
             // 后端注入的配置
             appSettings: window.appSettings || {},
@@ -48,11 +51,15 @@ window.AppModules.generator = {
     methods: {
         // 初始化
         async initGenerator() {
-            // 调用 tasks 模块的容量查询轮询
-            if (typeof this.startCapacityPolling === 'function') {
-                this.startCapacityPolling();
+            const optionsResponse = await window.apiFetch('/api/task-options');
+            if (optionsResponse.ok) {
+                const options = (await optionsResponse.json()).options || [];
+                this.models = Object.fromEntries(options.map(option => [option.key, option]));
+                if (options.length) this.selectedModel = options[0].key;
+                this.needsCredentialSetup = options.length === 0;
             }
-
+            this.taskOptionsLoaded = true;
+            this.restoreGeneratorDraft();
             // 初始化后对齐一次模型参数
             if (typeof this.normalizeParamsForModel === 'function') {
                 this.normalizeParamsForModel(this.selectedModel);
@@ -67,6 +74,32 @@ window.AppModules.generator = {
             if (typeof this.updateCachedMentionableRefs === 'function') {
                 this.updateCachedMentionableRefs();
             }
+            if (typeof this.$watch === 'function' && !this._draftWatchersInstalled) {
+                this._draftWatchersInstalled = true;
+                this.$watch('promptText', () => this.saveGeneratorDraft());
+                this.$watch('params', () => this.saveGeneratorDraft());
+                this.$watch('selectedModel', () => this.saveGeneratorDraft());
+            }
+        },
+
+        saveGeneratorDraft() {
+            try {
+                localStorage.setItem('seedance_generator_draft', JSON.stringify({
+                    promptText: this.promptText,
+                    selectedModel: this.selectedModel,
+                    params: this.params,
+                }));
+            } catch (_) {}
+        },
+
+        restoreGeneratorDraft() {
+            try {
+                const draft = JSON.parse(localStorage.getItem('seedance_generator_draft') || 'null');
+                if (!draft || typeof draft !== 'object') return;
+                if (typeof draft.promptText === 'string') this.promptText = draft.promptText.slice(0, 4000);
+                if (draft.selectedModel && this.models[draft.selectedModel]) this.selectedModel = draft.selectedModel;
+                if (draft.params && typeof draft.params === 'object') this.params = {...this.params, ...draft.params};
+            } catch (_) {}
         },
 
         // 从子模块中挂载所有方法 (使用展开运算符时注意顺序，后定义的会覆盖前定义的)

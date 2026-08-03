@@ -1,0 +1,172 @@
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "30"
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: seedance-app:${IMAGE_TAG:-local}
+  restart: unless-stopped
+  env_file:
+    - path: ${ENV_FILE:-.env.production}
+      required: false
+  environment:
+    APP_ENV: production
+    DOMAIN: ${DOMAIN:?set DOMAIN}
+    ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS}
+    REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+    WRITE_FREEZE_ENABLED: ${WRITE_FREEZE_ENABLED:-false}
+    DATABASE_URL: postgresql+asyncpg://seedance:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/seedance
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY}
+    ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY}
+    ENCRYPTION_KEY_VERSION: ${ENCRYPTION_KEY_VERSION:-v1}
+    ENCRYPTION_PREVIOUS_KEYS: ${ENCRYPTION_PREVIOUS_KEYS:-{}}
+    METRICS_ENABLED: ${METRICS_ENABLED:-true}
+    METRICS_BEARER_TOKEN: ${METRICS_BEARER_TOKEN:?set METRICS_BEARER_TOKEN}
+    PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus
+    ERROR_ALERT_WEBHOOK_URL: ${ERROR_ALERT_WEBHOOK_URL:-}
+    DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+    DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-20}
+    DB_POOL_TIMEOUT_SECONDS: ${DB_POOL_TIMEOUT_SECONDS:-30}
+    DB_POOL_RECYCLE_SECONDS: ${DB_POOL_RECYCLE_SECONDS:-3600}
+    START_EMBEDDED_WORKER: "false"
+    WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-10}
+    WORKER_POLL_INTERVAL_SECONDS: ${WORKER_POLL_INTERVAL_SECONDS:-2}
+    WORKER_LEASE_SECONDS: ${WORKER_LEASE_SECONDS:-90}
+    WORKER_FINALIZATION_LEASE_SECONDS: ${WORKER_FINALIZATION_LEASE_SECONDS:-900}
+    WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:-8}
+    WORKER_METRICS_PORT: ${WORKER_METRICS_PORT:-9100}
+    MAX_REQUEST_BODY_MB: ${MAX_REQUEST_BODY_MB:-210}
+    REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-120}
+    MAX_CONCURRENT_REQUESTS: ${MAX_CONCURRENT_REQUESTS:-100}
+    SECURITY_HSTS_SECONDS: ${SECURITY_HSTS_SECONDS:-31536000}
+    OUTPUT_DIR: /app/outputs
+    TEMPFILE_ENABLED: ${TEMPFILE_ENABLED:-false}
+  volumes:
+    - media:/app/outputs
+  tmpfs:
+    - /tmp:size=512m,mode=1777
+  depends_on:
+    media-init:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  logging: *default-logging
+
+services:
+  media-init:
+    image: seedance-app:${IMAGE_TAG:-local}
+    user: "0:0"
+    command: ["sh", "-c", "mkdir -p /app/outputs/videos /app/outputs/thumbnails /app/outputs/tmp && chown -R 10001:10001 /app/outputs"]
+    volumes:
+      - media:/app/outputs
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    restart: "no"
+
+  postgres:
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    image: seedance-postgres:16.14-p10
+    container_name: seedance-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: seedance
+      POSTGRES_USER: seedance
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seedance -d seedance"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  redis:
+    image: redis:7.4.9-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  web:
+    <<: *app
+    command: ["sh", "-c", "mkdir -p /tmp/prometheus && rm -f /tmp/prometheus/* && exec uvicorn main:app --host 0.0.0.0 --port 8001 --workers ${WEB_WORKERS:-2} --proxy-headers --forwarded-allow-ips '*'"]
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    <<: *app
+    command: ["sh", "-c", "mkdir -p /tmp/prometheus && rm -f /tmp/prometheus/* && exec python worker_main.py"]
+    expose:
+      - "${WORKER_METRICS_PORT:-9100}"
+    stop_grace_period: 20m
+    healthcheck:
+      test: ["CMD", "python", "worker_main.py", "--healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  nginx:
+    image: nginx:1.30.4-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/seedance.conf:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_CERT_DIR:-./deploy/tls}:/etc/nginx/tls:ro
+    tmpfs:
+      - /var/cache/nginx:size=128m
+      - /var/run:size=8m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/nginx-health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+volumes:
+  postgres-data:
+    name: seedance-postgres-data
+  redis-data:
+    name: seedance-redis-data
+  media:
+    name: seedance-media

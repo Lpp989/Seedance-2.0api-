@@ -3,6 +3,7 @@ window.AppModules = window.AppModules || {};
 window.AppModules.conversation = {
     data() {
         return {
+            appReady: false,
             currentView: 'landing',
             selectedModel: 'seedance-2.0',
             models: {
@@ -44,33 +45,24 @@ window.AppModules.conversation = {
     },
 
     methods: {
-        async loadModelsFromBackend() {
-            try {
-                const resp = await fetch('/api/models');
-                if (!resp.ok) return;
-                const data = await resp.json();
-                if (data && typeof data === 'object') {
-                    this.models = data;
-                }
-            } catch (_e) {
-                // 保留前端默认模型配置作为兜底
-            }
-        },
-
         async init() {
-            if (typeof this.initTheme === 'function') {
-                this.initTheme();
-            }
-            await this.loadModelsFromBackend();
-            if (typeof this.initAuth === 'function') {
-                await this.initAuth();
-            }
-            if (typeof this.initGenerator === 'function') {
-                await this.initGenerator();
-            }
-            this.currentView = 'landing';
-            if (typeof this.loadLandingOverview === 'function') {
-                await this.loadLandingOverview();
+            this.appReady = false;
+            try {
+                if (typeof this.initTheme === 'function') {
+                    this.initTheme();
+                }
+                if (typeof this.initAuth === 'function') {
+                    await this.initAuth();
+                }
+                if (typeof this.initGenerator === 'function') {
+                    await this.initGenerator();
+                }
+                this.currentView = 'landing';
+                if (typeof this.loadLandingOverview === 'function') {
+                    await this.loadLandingOverview();
+                }
+            } finally {
+                this.appReady = true;
             }
         },
 
@@ -78,7 +70,7 @@ window.AppModules.conversation = {
         async loadConversations() {
             if (!this.user) return;
             try {
-                const resp = await fetch(`/api/conversations?user_id=${this.user.id}`);
+                const resp = await window.apiFetch('/api/conversations');
                 const data = await resp.json();
                 this.conversations = data.conversations || [];
                 this.conversationsLoaded = true;
@@ -90,11 +82,10 @@ window.AppModules.conversation = {
         async createNewConversation() {
             if (!this.user) return;
             try {
-                const resp = await fetch('/api/conversations', {
+                const resp = await window.apiFetch('/api/conversations', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        user_id: this.user.id,
                         title: '新对话',
                     }),
                 });
@@ -134,7 +125,7 @@ window.AppModules.conversation = {
             this.currentView = 'generator';
 
             try {
-                const resp = await fetch(`/api/conversations/${conv.id}/messages?limit=20`);
+                const resp = await window.apiFetch(`/api/conversations/${conv.id}/messages?limit=20`);
                 const data = await resp.json();
                 const rawMessages = data.messages || [];
                 this.messagesHasMore = data.has_more || false;
@@ -169,7 +160,7 @@ window.AppModules.conversation = {
 
             this.deletingConversationId = convId;
             try {
-                const resp = await fetch(`/api/conversations/${convId}`, { method: 'DELETE' });
+                const resp = await window.apiFetch(`/api/conversations/${convId}`, { method: 'DELETE' });
                 if (!resp.ok) {
                     let errorMessage = '删除失败';
                     try {
@@ -226,7 +217,7 @@ window.AppModules.conversation = {
             this.renameError = '';
 
             try {
-                const resp = await fetch(`/api/conversations/${this.renamingConvId}`, {
+                const resp = await window.apiFetch(`/api/conversations/${this.renamingConvId}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ title: this.renameTitle.trim() }),
@@ -401,7 +392,7 @@ window.AppModules.conversation = {
 
             try {
                 const url = `/api/conversations/${this.currentConversation.id}/messages?limit=20&before=${encodeURIComponent(this.messagesOldestCursor)}`;
-                const resp = await fetch(url);
+                const resp = await window.apiFetch(url);
                 const data = await resp.json();
                 const rawMessages = data.messages || [];
 

@@ -11,7 +11,7 @@ window.AppModules.history = {
         async loadTasks() {
             if (!this.user) return;
             try {
-                const resp = await fetch(`/api/tasks?user_id=${this.user.id}`);
+                const resp = await window.apiFetch('/api/tasks');
                 const data = await resp.json();
                 this.taskList = data.tasks || [];
             } catch (e) {
@@ -21,7 +21,7 @@ window.AppModules.history = {
 
         async playVideo(task) {
             try {
-                const resp = await fetch(`/api/video/${task.id}`);
+                const resp = await window.apiFetch(`/api/video/${task.id}`);
                 const data = await resp.json();
                 this.playInCurrentVideo(data.signed_video_url);
             } catch (e) {
@@ -31,7 +31,7 @@ window.AppModules.history = {
 
         async deleteTask(taskId) {
             try {
-                await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
+                await window.apiFetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
                 this.taskList = this.taskList.filter(t => t.id !== taskId);
             } catch (e) {
                 console.error('删除任务失败:', e);
