@@ -1,0 +1,18 @@
+[Unit]
+Description=Seedance encrypted PostgreSQL and media backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/seedance
+EnvironmentFile=/srv/seedance/secrets/backup.env
+ExecStartPre=/usr/bin/install -d -m 0750 /srv/seedance/monitoring
+ExecStart=/usr/bin/env uv run python -m scripts.postgres_backup backup --docker-container seedance-postgres --output-dir /srv/seedance/backups/postgres
+ExecStart=/usr/bin/env uv run python -m scripts.media_backup backup --source /var/lib/docker/volumes/seedance-media/_data --output-dir /srv/seedance/backups/media
+ExecStartPost=/usr/bin/env uv run python -m scripts.prune_backups --directory /srv/seedance/backups/postgres --retention-days 30 --delete --confirm-delete
+ExecStartPost=/usr/bin/env uv run python -m scripts.prune_backups --directory /srv/seedance/backups/media --retention-days 30 --delete --confirm-delete
+ExecStartPost=/usr/bin/env uv run python -m scripts.backup_status --postgres-dir /srv/seedance/backups/postgres --media-dir /srv/seedance/backups/media --output /srv/seedance/monitoring/seedance_backup.prom
+
+[Install]
+WantedBy=multi-user.target

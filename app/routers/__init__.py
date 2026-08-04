@@ -1,10 +1,11 @@
 from fastapi import APIRouter
-from . import pages, tasks, media, conversations, config
+from . import config, pages
 
+page_router = APIRouter()
+business_router = APIRouter()
 router = APIRouter()
 
-router.include_router(pages.router)
-router.include_router(config.router)
-router.include_router(conversations.router)
-router.include_router(tasks.router)
-router.include_router(media.router)
+page_router.include_router(pages.router)
+business_router.include_router(config.router)
+router.include_router(page_router)
+router.include_router(business_router)

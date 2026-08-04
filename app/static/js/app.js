@@ -103,6 +103,8 @@ function appState() {
     applyModule(state, modules.history);
     applyModule(state, modules.media);
     applyModule(state, modules.diagnostics);
+    applyModule(state, modules.settings);
+    applyModule(state, modules.admin);
 
     return state;
 }

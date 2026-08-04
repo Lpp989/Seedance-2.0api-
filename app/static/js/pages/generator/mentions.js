@@ -27,7 +27,7 @@ window.AppModules.generator_mentions = {
 
             this.mentionLibraryLoading = true;
             try {
-                const resp = await fetch(`/api/media/library/mentions?user_id=${this.user.id}&limit=10`);
+                const resp = await window.apiFetch('/api/media/library/mentions?limit=10');
                 if (!resp.ok) return;
                 const data = await resp.json();
                 this.mentionLibraryItems = Array.isArray(data.items) ? data.items.map(item => ({

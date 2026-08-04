@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Seedance 2.0</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: #080b14; color: #eef2ff; line-height: 1.75; }
+    main { width: min(92vw, 820px); margin: 0 auto; padding: 3rem 0 5rem; }
+    article { padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid #29304a; border-radius: 18px; background: #111625; }
+    h1, h2 { line-height: 1.3; } h2 { margin-top: 2rem; color: #c7d2fe; }
+    p, li { color: #c3c9dc; } a { color: #a5b4fc; } nav { margin-bottom: 1rem; }
+    .meta { color: #8891ad; font-size: .9rem; }
+  </style>
+</head>
+<body><main>
+  <nav><a href="/">← 返回 Seedance 2.0</a></nav>
+  <article>
+    <h1>{{ title }}</h1>
+    <p class="meta">版本：2026-08-03 · 本页面是部署方上线前可审阅和替换的基线文本。</p>
+    {% block content %}{% endblock %}
+  </article>
+</main></body>
+</html>

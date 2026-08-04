@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · Seedance 2.0</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #080b14; color: #eef2ff; }
+    main { width: min(92vw, 420px); padding: 2rem; border: 1px solid #29304a; border-radius: 18px; background: #111625; box-shadow: 0 24px 80px #0008; }
+    h1 { margin: 0 0 .5rem; } p { color: #aab2cf; }
+    label { display: grid; gap: .4rem; margin: 1rem 0; font-weight: 600; }
+    input { padding: .8rem; border-radius: 9px; border: 1px solid #39415f; background: #090d18; color: inherit; }
+    button { width: 100%; padding: .85rem; border: 0; border-radius: 9px; background: #6d5dfc; color: white; font-weight: 700; cursor: pointer; }
+    button[disabled] { opacity: .6; cursor: wait; }
+    nav { display: flex; gap: .5rem; margin-bottom: 1.25rem; }
+    nav button { background: #202741; }
+    nav button[aria-selected="true"] { background: #6d5dfc; }
+    #error { min-height: 1.3rem; color: #ff9da7; } .hidden { display: none; }
+    footer { margin-top: 1rem; text-align: center; color: #8992af; font-size: .8rem; }
+    footer a { color: #a5b4fc; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Seedance 2.0</h1>
+  <p>登录后管理你的私有 API 凭据和生成任务。</p>
+  <nav aria-label="认证方式">
+    <button id="login-tab" type="button" aria-selected="true">登录</button>
+    {% if registration_enabled %}<button id="register-tab" type="button" aria-selected="false">注册</button>{% endif %}
+  </nav>
+  <form id="login-form">
+    <label>用户名或邮箱<input name="identifier" autocomplete="username" required maxlength="320"></label>
+    <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+    <button type="submit">登录</button>
+  </form>
+  {% if registration_enabled %}<form id="register-form" class="hidden">
+    <label>用户名<input name="username" autocomplete="username" required minlength="3" maxlength="50"></label>
+    <label>邮箱<input name="email" type="email" autocomplete="email" required maxlength="320"></label>
+    <label>密码<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="256"></label>
+    <button type="submit">创建账号</button>
+  </form>{% endif %}
+  <p id="error" role="alert" aria-live="polite"></p>
+  <footer>
+    注册或登录即表示你同意 <a href="/legal/terms">服务条款</a> 和 <a href="/legal/privacy">隐私政策</a>；
+    另见 <a href="/legal/content">内容规则</a>、<a href="/legal/data-deletion">数据删除</a>、
+    <a href="/help">使用指南</a>与 <a href="/faq">FAQ</a>。
+  </footer>
+</main>
+<script>
+  const loginForm = document.querySelector('#login-form');
+  const registerForm = document.querySelector('#register-form');
+  const errorBox = document.querySelector('#error');
+  function show(register) {
+    loginForm.classList.toggle('hidden', register);
+    registerForm?.classList.toggle('hidden', !register);
+    document.querySelector('#login-tab').setAttribute('aria-selected', String(!register));
+    document.querySelector('#register-tab')?.setAttribute('aria-selected', String(register));
+    errorBox.textContent = '';
+  }
+  document.querySelector('#login-tab').addEventListener('click', () => show(false));
+  document.querySelector('#register-tab')?.addEventListener('click', () => show(true));
+  async function submit(form, endpoint) {
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    errorBox.textContent = '';
+    try {
+      const payload = Object.fromEntries(new FormData(form));
+      const response = await fetch(endpoint, {
+        method: 'POST', credentials: 'include',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || '请求失败，请稍后再试。');
+      location.replace('/');
+    } catch (error) { errorBox.textContent = error.message; }
+    finally { button.disabled = false; }
+  }
+  loginForm.addEventListener('submit', event => { event.preventDefault(); submit(loginForm, '/api/auth/login'); });
+  registerForm?.addEventListener('submit', event => { event.preventDefault(); submit(registerForm, '/api/auth/register'); });
+</script>
+</body>
+</html>

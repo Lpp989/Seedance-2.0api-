@@ -1,0 +1,79 @@
+groups:
+  - name: seedance-availability
+    rules:
+      - alert: SeedanceWebDown
+        expr: up{job="seedance-web"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Seedance Web metrics target is down"}
+      - alert: SeedanceWorkerDown
+        expr: up{job="seedance-worker"} == 0 or seedance_worker_up != 1
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Seedance independent Worker is down"}
+      - alert: SeedanceDependencyDown
+        expr: seedance_dependency_up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Seedance dependency is unavailable"}
+      - alert: SeedanceHighServerErrorRatio
+        expr: sum(rate(seedance_http_errors_total{status=~"5.."}[5m])) / clamp_min(sum(rate(seedance_http_requests_total[5m])), 1) > 0.05
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Seedance 5xx ratio exceeds 5%"}
+
+  - name: seedance-capacity
+    rules:
+      - alert: SeedanceStorageLow
+        expr: seedance_storage_free_ratio < 0.30
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Seedance media storage has less than 30% free"}
+      - alert: SeedanceStorageCritical
+        expr: seedance_storage_free_ratio < 0.15
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Seedance media storage has less than 15% free"}
+      - alert: SeedanceDatabasePoolNearCapacity
+        expr: seedance_db_pool_checked_out > 50
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Seedance baseline database pools are near capacity"}
+      - alert: SeedanceQueueBacklog
+        expr: sum(seedance_task_queue{status=~"submitting|queued|running|finalizing"}) > 50
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Seedance active task backlog exceeds 50"}
+      - alert: SeedanceWorkerRetries
+        expr: sum(rate(seedance_worker_tasks_total{outcome="retry"}[10m])) > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Seedance Worker is repeatedly retrying providers"}
+
+  - name: seedance-host-and-recovery
+    rules:
+      - alert: SeedanceHostCpuHigh
+        expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.90
+        for: 15m
+        labels: {severity: warning}
+        annotations: {summary: "Seedance host CPU exceeds 90%"}
+      - alert: SeedanceHostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.15
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Seedance host memory has less than 15% available"}
+      - alert: SeedanceDockerDiskLow
+        expr: node_filesystem_avail_bytes{mountpoint="/var/lib/docker"} / node_filesystem_size_bytes{mountpoint="/var/lib/docker"} < 0.30
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "Docker data filesystem has less than 30% free"}
+      - alert: SeedanceBackupStale
+        expr: time() - seedance_backup_latest_success_timestamp_seconds > 93600
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Seedance paired encrypted backup is older than 26 hours"}
+      - alert: SeedanceCertificateExpiresSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 604800
+        for: 10m
+        labels: {severity: critical}
+        annotations: {summary: "Seedance TLS certificate expires in less than 7 days"}

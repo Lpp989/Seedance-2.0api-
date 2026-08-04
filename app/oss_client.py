@@ -5,6 +5,7 @@ import mimetypes
 import json
 import httpx
 import oss2
+from pathlib import Path
 from app.config import settings
 from app.dailylogger import daily_logger
 
@@ -12,6 +13,15 @@ logger = daily_logger.get_logger()
 
 _imgbb_url_cache: dict[str, str] = {}
 _tempfile_url_cache: dict[str, str] = {}
+
+
+def resolve_local_path(file_path: str) -> Path:
+    clean_path = (file_path or "").replace("\\", "/").strip().lstrip("/")
+    root = Path(settings.OUTPUT_DIR).resolve()
+    candidate = (root / clean_path).resolve()
+    if candidate == root or root not in candidate.parents:
+        raise ValueError("非法存储路径")
+    return candidate
 
 def get_bucket():
     """获取阿里云 OSS Bucket 实例"""
@@ -36,29 +46,6 @@ def is_local_path(file_path: str) -> bool:
 
     return False
 
-def get_public_url(file_path: str) -> str:
-    """获取文件的公共访问 URL（智能路由：OSS 或 本地静态路由）"""
-    if not file_path:
-        return ""
-        
-    # 如果已经是完整的绝对链接，直接返回
-    if file_path.strip().startswith(("http://", "https://")):
-        return file_path.strip()
-        
-    # 统一路径格式处理
-    clean_path = file_path.replace("\\", "/").strip().lstrip("/")
-    
-    is_local = is_local_path(clean_path)
-    if is_local:
-        # 本地生成的视频或缩略图，映射到 FastAPI 挂载的静态路由 /outputs
-        result = f"/outputs/{clean_path}"
-    else:
-        # 其他用户上传的参考图，统一去阿里云 OSS 拿
-        result = f"https://{settings.OSS_URI}/{clean_path}"
-    
-    logger.debug("[Routing] Path: %s -> URL: %s (is_local: %s)", file_path, result, is_local)
-    return result
-
 # ==================== OSS / 本地双模式操作 ====================
 
 async def upload_file(file_path: str, file_data: bytes, content_type: str = "application/octet-stream") -> str:
@@ -79,7 +66,7 @@ async def download_file(file_path: str) -> bytes:
     """下载文件：OSS 已配置时从云端拉取，否则读本地"""
     if not settings.OSS_ENABLED:
         clean_path = file_path.replace("\\", "/").strip().lstrip("/")
-        abs_path = os.path.abspath(os.path.join(settings.OUTPUT_DIR, clean_path.replace("/", os.sep)))
+        abs_path = resolve_local_path(clean_path)
         def _read():
             with open(abs_path, "rb") as f:
                 return f.read()
@@ -100,7 +87,7 @@ async def upload_to_tempfile(storage_path: str) -> str:
     if cached_url:
         return cached_url
 
-    abs_path = os.path.abspath(os.path.join(settings.OUTPUT_DIR, clean_path.replace("/", os.sep)))
+    abs_path = resolve_local_path(clean_path)
 
     def _read_file():
         with open(abs_path, "rb") as f:
@@ -180,7 +167,11 @@ async def get_api_url(storage_path: str, file_type: str = "image") -> str:
     无 OSS 模式：优先将图片上传 ImgBB 并返回临时公网 URL；视频/音频不支持。
     """
     if settings.OSS_ENABLED:
-        return get_public_url(storage_path)
+        bucket = get_bucket()
+        signed = await asyncio.to_thread(bucket.sign_url, "GET", storage_path, 900)
+        if not signed.startswith("https://"):
+            raise ValueError("OSS 必须提供 HTTPS 签名地址")
+        return signed
     if file_type in ("video", "audio"):
         if not settings.TEMPFILE_ENABLED:
             type_cn = "视频" if file_type == "video" else "音频"
@@ -189,7 +180,7 @@ async def get_api_url(storage_path: str, file_type: str = "image") -> str:
     if file_type != "image":
         raise ValueError(f"不支持的参考文件类型: {file_type}")
     clean_path = storage_path.replace("\\", "/").strip().lstrip("/")
-    abs_path = os.path.abspath(os.path.join(settings.OUTPUT_DIR, clean_path.replace("/", os.sep)))
+    abs_path = resolve_local_path(clean_path)
 
     if settings.IMGBB_ENABLED:
         cached_url = _imgbb_url_cache.get(clean_path)
@@ -277,7 +268,7 @@ async def get_api_url(storage_path: str, file_type: str = "image") -> str:
 async def save_local_file(file_path: str, file_data: bytes) -> str:
     """保存数据到本地输出目录"""
     def _save_sync():
-        abs_path = os.path.abspath(os.path.join(settings.OUTPUT_DIR, file_path.replace("/", os.sep)))
+        abs_path = resolve_local_path(file_path)
         os.makedirs(os.path.dirname(abs_path), exist_ok=True)
         with open(abs_path, "wb") as f:
             f.write(file_data)
@@ -289,7 +280,7 @@ async def save_local_file(file_path: str, file_data: bytes) -> str:
 
 async def delete_local_file(file_path: str) -> None:
     """从本地输出目录删除文件"""
-    abs_path = os.path.abspath(os.path.join(settings.OUTPUT_DIR, file_path.replace("/", os.sep)))
+    abs_path = resolve_local_path(file_path)
     if os.path.exists(abs_path):
         try:
             await asyncio.to_thread(os.remove, abs_path)
@@ -310,18 +301,6 @@ async def delete_file(file_path: str) -> None:
             logger.error("OSS 删除失败: path=%s, error=%s", file_path, e)
 
 # ==================== 兼容包装函数 ====================
-
-async def create_signed_url(file_path: str, expiry: int = None) -> str:
-    return get_public_url(file_path)
-
-async def create_signed_url_from_bucket(bucket: str, file_path: str, expiry: int = None) -> dict:
-    return {"signedURL": get_public_url(file_path)}
-
-async def create_signed_urls_batch(bucket: str, file_paths: list, expiry: int = None) -> list:
-    return [{"path": p, "signedURL": get_public_url(p)} for p in (file_paths or [])]
-
-def get_public_file_url(bucket: str, file_path: str) -> str:
-    return get_public_url(file_path)
 
 async def upload_file_to_bucket(bucket: str, file_path: str, file_data: bytes, content_type: str = "application/octet-stream") -> str:
     """前端上传接口统一调这里：参考图/视频/音頻存 OSS，供自工引擎 API 公网访问"""

@@ -5,6 +5,9 @@ build/
 dist/
 wheels/
 *.egg-info
+.coverage
+htmlcov/
+outputs-test/
 
 # Virtual environments
 .venv
@@ -12,6 +15,7 @@ logs/
 database.sql
 data/*.db
 data/server.*.log
+/data/p10-drill/
 
 .env_hexun
 .env

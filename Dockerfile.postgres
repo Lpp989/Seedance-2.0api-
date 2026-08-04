@@ -1,0 +1,28 @@
+FROM postgres:16.14-alpine AS source
+
+# The upstream image uses a Go-built gosu binary only to drop privileges.  Use
+# Alpine's tiny C implementation instead so the database runtime does not carry
+# an otherwise unused, vulnerable Go standard library.
+RUN for attempt in 1 2 3 4 5; do \
+        apk add --no-cache su-exec=0.3-r0 && break; \
+        [ "$attempt" -eq 5 ] && exit 1; \
+        sleep 2; \
+    done \
+    && rm -f /usr/local/bin/gosu \
+    && ln -s /sbin/su-exec /usr/local/bin/gosu
+
+# Flatten the prepared root filesystem so scanners and operators do not inherit
+# the removed gosu binary from an inaccessible parent layer.
+FROM scratch
+COPY --from=source / /
+ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    LANG="en_US.utf8" \
+    PG_MAJOR="16" \
+    PG_VERSION="16.14" \
+    PGDATA="/var/lib/postgresql/data"
+WORKDIR /
+VOLUME ["/var/lib/postgresql/data"]
+EXPOSE 5432
+ENTRYPOINT ["docker-entrypoint.sh"]
+STOPSIGNAL SIGINT
+CMD ["postgres"]

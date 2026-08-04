@@ -12,8 +12,6 @@ window.AppModules.generator_tasks = {
             pollTimers: {},
             activeTasks: {}, // 任务详情映射: { taskId: { statusText, pollingStatus, volcanoStatus, progressPercent } }
             _taskNotified: {},
-            capacityInfo: {},
-            capacityPollTimer: null,
             params: {
                 ratio: '16:9',
                 duration: 4,
@@ -197,7 +195,7 @@ window.AppModules.generator_tasks = {
             if (this.messages.length <= 1 && currentPrompt.trim()) {
                 const title = currentPrompt.trim().substring(0, 40);
                 try {
-                    await fetch(`/api/conversations/${this.currentConversation.id}`, {
+                    await window.apiFetch(`/api/conversations/${this.currentConversation.id}`, {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ title }),
@@ -345,11 +343,13 @@ window.AppModules.generator_tasks = {
 
                 const taskPayload = {
                     submission_key: submissionKey,
-                    model: currentSelectedModel,
+                    credential_id: modelCfg.credential_id,
+                    model_id: modelCfg.model_id,
+                    confirmed: false,
                     prompt: currentPrompt,
                     first_frame_path: firstFramePath,
                     last_frame_path: lastFramePath,
-                    reference_inputs: resolvedReferenceInputs.map(r => {
+                    references: resolvedReferenceInputs.map(r => {
                         let effectiveType = r.role;
                         if (r.role === 'first_frame' || r.role === 'last_frame') effectiveType = 'reference_image';
                         return {
@@ -358,58 +358,24 @@ window.AppModules.generator_tasks = {
                             media_type: r.media_type || null,
                         };
                     }),
-                    reference_image_path: refImagePath,
-                    reference_video_path: refVideoPath,
-                    reference_audio_path: resolvedReferenceInputs.find(r => r.role === 'reference_audio')?.storage_path || null,
                     ratio: currentParams.ratio,
                     duration: parseInt(currentParams.duration),
                     generate_audio: currentParams.generate_audio,
                     watermark: currentParams.watermark,
-                    return_last_frame: currentParams.return_last_frame,
-                    draft: currentParams.draft,
-                    resolution: (currentSelectedModel === 'seedance-1.5-pro' || currentSelectedModel === 'seedance-2.0' || currentSelectedModel === 'seedance-2.0-fast')
-                        ? currentParams.resolution : null,
-                    seed: currentSelectedModel === 'seedance-1.5-pro' && currentParams.seed !== '' ? parseInt(currentParams.seed) : null,
-                    camera_fixed: currentSelectedModel === 'seedance-1.5-pro' ? currentParams.camera_fixed : null,
-                    service_tier: currentSelectedModel === 'seedance-1.5-pro' ? currentParams.service_tier : null,
-                    execution_expires_after: currentSelectedModel === 'seedance-1.5-pro'
-                        ? parseInt(currentParams.execution_expires_after) : null,
+                    resolution: currentParams.resolution,
                     conversation_id: this.currentConversation.id,
                 };
 
-                const estimateResp = await fetch('/api/cost/estimate', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(taskPayload),
-                });
-                const estimateBody = await this.readApiResponse(estimateResp);
-                if (estimateResp.ok) {
-                    if (!estimateBody.data) {
-                        throw new Error(`费用估算接口返回异常：HTTP ${estimateResp.status}，${estimateBody.text.slice(0, 500) || '空响应'}`);
-                    }
-                    const cost = estimateBody.data;
-                    if (cost.requires_confirmation) {
-                        const confirmed = await this.showConfirm(
-                            '费用确认',
-                            `本次预估约 <b>$${Number(cost.estimated_cost_usd).toFixed(4)}</b>。<br><br>` +
-                            `模型预计使用 ${Number(cost.estimated_tokens).toLocaleString()} Token，` +
-                            `Microflow 预计按 ${Number(cost.billable_tokens || cost.estimated_tokens).toLocaleString()} Token 计费。<br><br>` +
-                            `${cost.billing_note || '实际费用以上游账单为准。'}<br><br>是否继续？`
-                        );
-                        if (!confirmed) {
-                            this.statusText = '已取消提交';
-                            return;
-                        }
-                    }
-                }
+                const confirmed = await this.showConfirm('费用确认', '视频生成将使用你所选 API 凭据，并可能由上游账户收费。是否继续？');
+                if (!confirmed) { this.statusText = '已取消提交'; return; }
+                taskPayload.confirmed = true;
 
                 try {
-                    await fetch('/api/messages', {
+                    await window.apiFetch('/api/messages', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             conversation_id: this.currentConversation.id,
-                            user_id: this.user.id,
                             role: 'user',
                             text: currentPrompt || '(仅图片/视频输入)',
                             attachments: persistedAttachments,
@@ -419,7 +385,7 @@ window.AppModules.generator_tasks = {
                     console.error('保存用户消息失败:', e);
                 }
 
-                const resp = await fetch('/api/create_task', {
+                const resp = await window.apiFetch('/api/create_task', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(taskPayload),
@@ -429,16 +395,7 @@ window.AppModules.generator_tasks = {
 
                 if (!resp.ok) {
                     const err = responseBody.data || {};
-                    let errorMsg = '提交失败';
-                    if (err.detail) {
-                        if (typeof err.detail === 'object') {
-                            errorMsg = err.detail.hint || err.detail.message || JSON.stringify(err.detail);
-                        } else {
-                            errorMsg = err.detail;
-                        }
-                    } else {
-                        errorMsg = `HTTP ${resp.status}：${responseBody.text.slice(0, 1000) || '服务器返回空响应'}`;
-                    }
+                    const errorMsg = err.error?.message || `HTTP ${resp.status}：${responseBody.text.slice(0, 300) || '服务器返回空响应'}`;
                     throw new Error(errorMsg);
                 }
 
@@ -446,7 +403,12 @@ window.AppModules.generator_tasks = {
                     throw new Error(`任务接口返回异常：HTTP ${resp.status}，${responseBody.text.slice(0, 1000) || '空响应'}`);
                 }
                 const result = responseBody.data;
-                this.currentTaskId = result.task_id;
+                const createdTaskId = result.task?.id;
+                if (!createdTaskId) {
+                    throw new Error('任务接口响应缺少 task.id');
+                }
+                this.currentTaskId = createdTaskId;
+                try { localStorage.removeItem('seedance_generator_draft'); } catch (_) {}
 
                 const snippet = (currentPrompt || '').replace(/@参考(图片|视频|音频)\d+(_[^\s]+)?/g, '').trim().slice(0, 20) || '';
                 const taskMeta = {
@@ -461,8 +423,8 @@ window.AppModules.generator_tasks = {
                 // 👉 【修改代码】从代理数组中找到那条消息并更新它，这样就能触发 UI 刷新！
                 const targetMsg = this.messages.find(m => m.id === pendingMsgId);
                 if (targetMsg) {
-                    targetMsg.text = `任务已提交！<br><span class="text-primary font-bold">任务ID:</span> ${result.task_id}<br>正在排队处理...`;
-                    targetMsg.taskId = result.task_id;
+                    targetMsg.text = `任务已提交！<br><span class="text-primary font-bold">任务ID:</span> ${result.task.id}<br>正在排队处理...`;
+                    targetMsg.taskId = result.task.id;
                     targetMsg.promptSnippet = taskMeta.snippet;
                     targetMsg.modelName = taskMeta.modelName;
                     targetMsg.duration = taskMeta.duration;
@@ -473,15 +435,14 @@ window.AppModules.generator_tasks = {
                 this.progressPercent = 40;
 
                 try {
-                    await fetch('/api/messages', {
+                    await window.apiFetch('/api/messages', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             conversation_id: this.currentConversation.id,
-                            user_id: this.user.id,
                             role: 'system',
-                            text: `任务已提交！任务ID: ${result.task_id}，正在排队处理...`,
-                            task_id: result.task_id,
+                            text: `任务已提交！任务ID: ${createdTaskId}，正在排队处理...`,
+                            task_id: createdTaskId,
                             attachments: [{
                                 type: 'task_metadata',
                                 promptSnippet: taskMeta.snippet,
@@ -497,7 +458,7 @@ window.AppModules.generator_tasks = {
                 }
 
                 // 准备开始轮询：将任务初始状态存入 activeTasks
-                this.activeTasks[result.task_id] = {
+                this.activeTasks[createdTaskId] = {
                     statusText: '视频生成中...',
                     pollingStatus: '',
                     volcanoStatus: 'queued',
@@ -505,7 +466,7 @@ window.AppModules.generator_tasks = {
                     cancelling: false,
                 };
 
-                this.startPolling(result.task_id, taskMeta);
+                this.startPolling(createdTaskId, taskMeta);
             } catch (e) {
                 console.error('[提交任务失败]', e);
                 const errSnippet = (currentPrompt || '').slice(0, 15);
@@ -517,12 +478,11 @@ window.AppModules.generator_tasks = {
                 }
                 
                 try {
-                    await fetch('/api/messages', {
+                    await window.apiFetch('/api/messages', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             conversation_id: this.currentConversation.id,
-                            user_id: this.user.id,
                             role: 'system',
                             text: errorStr,
                         }),
@@ -550,7 +510,7 @@ window.AppModules.generator_tasks = {
 
                 isPollingActive = true;
                 try {
-                    const resp = await fetch(`/api/check_status/${taskId}`);
+                    const resp = await window.apiFetch(`/api/check_status/${taskId}`);
                     
                     if (!resp.ok) {
                         this._consecutivePollErrors = (this._consecutivePollErrors || 0) + 1;
@@ -586,12 +546,11 @@ window.AppModules.generator_tasks = {
 
                         try {
                             const snippetToSave = taskMeta.snippet || '视频已生成';
-                            await fetch('/api/messages', {
+                            await window.apiFetch('/api/messages', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     conversation_id: this.currentConversation.id,
-                                    user_id: this.user.id,
                                     role: 'system',
                                     text: '✅ 视频生成成功！',
                                     task_id: taskId,
@@ -629,12 +588,11 @@ window.AppModules.generator_tasks = {
                         this.addMessage('system', errText, { taskId });
 
                         try {
-                            await fetch('/api/messages', {
+                            await window.apiFetch('/api/messages', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
                                     conversation_id: this.currentConversation.id,
-                                    user_id: this.user.id,
                                     role: 'system',
                                     text: errText,
                                     task_id: taskId,
@@ -680,7 +638,7 @@ window.AppModules.generator_tasks = {
             if (this.activeTasks[taskId]) this.activeTasks[taskId].cancelling = true;
 
             try {
-                const resp = await fetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
+                const resp = await window.apiFetch(`/api/tasks/${taskId}`, { method: 'DELETE' });
                 if (!resp.ok) throw new Error('取消失败');
 
                 const result = await resp.json().catch(() => ({}));
@@ -694,12 +652,11 @@ window.AppModules.generator_tasks = {
                 delete this.activeTasks[taskId];
 
                 try {
-                    await fetch('/api/messages', {
+                    await window.apiFetch('/api/messages', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
                             conversation_id: this.currentConversation.id,
-                            user_id: this.user.id,
                             role: 'system',
                             text: cancelMsg,
                             task_id: taskId,
@@ -716,7 +673,7 @@ window.AppModules.generator_tasks = {
             if (!this.user?.id || !conversationId) return;
 
             try {
-                const resp = await fetch(`/api/tasks?user_id=${this.user.id}&limit=100`);
+                const resp = await window.apiFetch('/api/tasks?limit=100');
                 if (!resp.ok) return;
 
                 const data = await resp.json();
@@ -738,31 +695,6 @@ window.AppModules.generator_tasks = {
                 }
             } catch (e) {
                 console.warn('恢复活跃任务失败:', e);
-            }
-        },
-
-        // 保持之前已有的 fetchCapacity, startCapacityPolling, stopCapacityPolling...
-        async fetchCapacity() {
-            try {
-                const resp = await fetch('/api/system/capacity');
-                if (!resp.ok) return;
-                const data = await resp.json();
-                this.capacityInfo = (data && typeof data === 'object') ? data : {};
-            } catch (e) {
-                console.warn('获取模型容量失败:', e);
-            }
-        },
-
-        startCapacityPolling() {
-            this.fetchCapacity();
-            if (this.capacityPollTimer) clearInterval(this.capacityPollTimer);
-            this.capacityPollTimer = setInterval(() => this.fetchCapacity(), 10000);
-        },
-
-        stopCapacityPolling() {
-            if (this.capacityPollTimer) {
-                clearInterval(this.capacityPollTimer);
-                this.capacityPollTimer = null;
             }
         },
 

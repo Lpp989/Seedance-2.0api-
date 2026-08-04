@@ -46,7 +46,7 @@
     </script>
 
     <script src="/static/js/pages/theme.js?v=home-20260716"></script>
-    <script src="/static/js/pages/auth.js"></script><!-- 无认证模式 -->
+    <script src="/static/js/pages/auth.js"></script>
     <script src="/static/js/pages/home.js?v=home-20260716"></script>
     <script src="/static/js/pages/conversation.js"></script>
     <!-- Generator parts -->
@@ -61,6 +61,8 @@
     <script src="/static/js/pages/history.js"></script>
     <script src="/static/js/pages/media.js"></script>
     <script src="/static/js/pages/diagnostics.js"></script>
+    <script src="/static/js/pages/settings.js"></script>
+    <script src="/static/js/pages/admin.js"></script>
     <script src="/static/js/app.js"></script>
 </head>
 
@@ -73,9 +75,9 @@
         class="w-full h-full flex relative overflow-hidden bg-slate-950">
 
         <!-- ==================== 侧边栏 ==================== -->
-        <aside class="h-full w-64 flex flex-col py-6 px-3 bg-slate-950 border-r border-white/5 z-50 shrink-0">
+        <aside id="workspace-sidebar" class="h-full w-16 md:w-64 flex flex-col py-6 px-1 md:px-3 bg-slate-950 border-r border-white/5 z-50 shrink-0">
             <a href="/" @click.prevent="returnToLanding()">
-                <div class="mb-6 px-3">
+                <div class="mb-6 px-3 hidden md:block">
                     <h1 class="text-2xl font-bold tracking-tighter text-indigo-200 font-headline">Seedance2.0</h1>
                     <p class="text-[10px] uppercase tracking-widest text-slate-500 font-label mt-1">AI Video Workbench
                     </p>
@@ -86,7 +88,7 @@
             <button @click="createNewConversation()"
                 class="mx-2 mb-4 flex items-center gap-2 px-4 py-2.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-xl text-sm font-bold transition-all active:scale-95">
                 <span class="material-symbols-outlined text-lg">add</span>
-                <span class="font-label">新建对话</span>
+                <span class="font-label hidden md:inline">新建对话</span>
             </button>
 
             <!-- 对话列表 -->
@@ -165,11 +167,24 @@
                     <span class="material-symbols-outlined text-lg">health_and_safety</span>
                     <span class="font-label text-xs">配置诊断</span>
                 </button>
+                <button @click="currentView = 'settings'; loadCredentialSettings()"
+                    :class="currentView === 'settings' ? 'text-indigo-200 font-bold bg-indigo-500/10' : 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/50'"
+                    class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors duration-200">
+                    <span class="material-symbols-outlined text-lg">key</span><span class="font-label text-xs">API 设置</span>
+                </button>
                 <button @click="returnToLanding()"
                     class="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-600 hover:text-slate-300 hover:bg-slate-800/50 transition-colors duration-200">
                     <span class="material-symbols-outlined text-lg">arrow_back</span>
                     <span class="font-label text-xs">返回首页</span>
                 </button>
+                <div class="hidden md:flex flex-wrap gap-x-2 gap-y-1 px-4 pt-2 text-[9px] text-slate-600">
+                    <a class="hover:text-slate-300" href="/legal/terms" target="_blank" rel="noopener">条款</a>
+                    <a class="hover:text-slate-300" href="/legal/privacy" target="_blank" rel="noopener">隐私</a>
+                    <a class="hover:text-slate-300" href="/legal/content" target="_blank" rel="noopener">内容规则</a>
+                    <a class="hover:text-slate-300" href="/legal/data-deletion" target="_blank" rel="noopener">数据删除</a>
+                    <a class="hover:text-slate-300" href="/help" target="_blank" rel="noopener">使用指南</a>
+                    <a class="hover:text-slate-300" href="/faq" target="_blank" rel="noopener">FAQ</a>
+                </div>
             </nav>
 
 
@@ -179,10 +194,10 @@
         <main class="flex-1 h-full flex flex-col relative overflow-hidden bg-slate-900/20">
             <!-- 顶部导航 -->
             <header
-                class="h-14 px-8 flex justify-between items-center bg-slate-950/40 backdrop-blur-xl border-b border-white/5 z-40 sticky top-0">
+                class="h-14 px-3 md:px-8 flex justify-between items-center bg-slate-950/40 backdrop-blur-xl border-b border-white/5 z-40 sticky top-0">
                 <div class="flex items-center gap-6">
                     <span class="text-indigo-200 font-label text-sm uppercase tracking-wider"
-                        x-text="currentView === 'generator' ? (currentConversation?.title || '视频生成') : (currentView === 'media' ? '媒体库' : (currentView === 'diagnostics' ? '配置诊断' : '任务历史'))"></span>
+                        x-text="currentView === 'generator' ? (currentConversation?.title || '视频生成') : (currentView === 'media' ? '媒体库' : (currentView === 'diagnostics' ? '配置诊断' : (currentView === 'settings' ? 'API 设置' : (currentView === 'admin' ? '用户管理' : '任务历史'))))"></span>
                 </div>
                 <div class="flex items-center gap-4">
                     <button @click="toggleTheme()"
@@ -219,6 +234,17 @@
                             </template>
                         </div>
                     </div>
+                    <div class="hidden sm:flex items-center gap-2 text-xs text-slate-300" aria-label="当前账号">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">account_circle</span>
+                        <span x-text="user?.username || ''"></span>
+                        <button x-show="user?.is_admin" @click="currentView = 'admin'; loadAdminUsers?.()" class="text-primary" type="button">管理</button>
+                        <button @click="logout()" class="text-slate-400 hover:text-white" type="button">退出</button>
+                    </div>
+                    <button @click="logout()" aria-label="退出登录" title="退出登录"
+                        class="sm:hidden inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                        type="button">
+                        <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+                    </button>
                 </div>
             </header>
 
@@ -228,6 +254,8 @@
                 {% include 'pages/media_view.html' %}
                 {% include 'pages/history_view.html' %}
                 {% include 'pages/diagnostics_view.html' %}
+                {% include 'pages/settings_view.html' %}
+                {% include 'pages/admin_view.html' %}
             </div>
         </main>
     </div>

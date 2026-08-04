@@ -773,6 +773,13 @@
     .home-work-card { flex-basis: 82%; }
 }
 
+@media (max-width: 767px) {
+    #workspace-sidebar > .flex-1,
+    #workspace-sidebar nav .font-label { display: none; }
+    #workspace-sidebar nav button,
+    #workspace-sidebar > button { justify-content: center; padding-left: 0.5rem; padding-right: 0.5rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .home-shell *,
     .home-shell *::before,

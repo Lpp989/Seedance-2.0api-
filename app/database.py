@@ -15,7 +15,6 @@ from app.dailylogger import daily_logger
 logger = daily_logger.get_logger()
 
 DB_PATH = settings.SQLITE_DB_PATH
-_LOCAL_USER = "local_user"
 
 
 # ===== 初始化 =====
@@ -29,7 +28,7 @@ async def init_db() -> None:
         await db.executescript("""
             CREATE TABLE IF NOT EXISTS conversations (
                 id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL DEFAULT 'local_user',
+                user_id TEXT NOT NULL,
                 title TEXT DEFAULT '新对话',
                 thumbnail_url TEXT,
                 last_task_id TEXT,
@@ -39,7 +38,7 @@ async def init_db() -> None:
 
             CREATE TABLE IF NOT EXISTS tasks (
                 id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL DEFAULT 'local_user',
+                user_id TEXT NOT NULL,
                 model TEXT NOT NULL,
                 prompt TEXT,
                 input_path TEXT,
@@ -63,7 +62,7 @@ async def init_db() -> None:
             CREATE TABLE IF NOT EXISTS chat_messages (
                 id TEXT PRIMARY KEY,
                 conversation_id TEXT NOT NULL,
-                user_id TEXT NOT NULL DEFAULT 'local_user',
+                user_id TEXT NOT NULL,
                 role TEXT NOT NULL CHECK(role IN ('user', 'system')),
                 text TEXT NOT NULL,
                 attachments TEXT DEFAULT '[]',
@@ -75,7 +74,7 @@ async def init_db() -> None:
 
             CREATE TABLE IF NOT EXISTS media_library (
                 id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL DEFAULT 'local_user',
+                user_id TEXT NOT NULL,
                 name TEXT NOT NULL,
                 file_type TEXT NOT NULL CHECK(file_type IN ('image', 'video', 'audio')),
                 media_type TEXT,
@@ -114,8 +113,11 @@ async def init_db() -> None:
             if name not in existing_columns:
                 await db.execute(f"ALTER TABLE tasks ADD COLUMN {name} {definition}")
         await db.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_submission_key "
-            "ON tasks(submission_key) WHERE submission_key IS NOT NULL"
+            "DROP INDEX IF EXISTS idx_tasks_submission_key"
+        )
+        await db.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_user_submission_key "
+            "ON tasks(user_id, submission_key) WHERE submission_key IS NOT NULL"
         )
         await db.execute(
             "CREATE INDEX IF NOT EXISTS idx_tasks_request_fingerprint "
@@ -182,7 +184,7 @@ async def create_task_record(
                 conversation_id, api_request_raw, api_response_raw, created_at, updated_at)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
-                task_id, _LOCAL_USER, model, prompt, input_path, volcano_task_id, "processing",
+                task_id, user_id, model, prompt, input_path, volcano_task_id, "processing",
                 ratio, duration, int(generate_audio), int(watermark),
                 json.dumps(content_inputs or []),
                 conversation_id,
@@ -192,12 +194,13 @@ async def create_task_record(
             ),
         )
         await db.commit()
-    task = await get_task(task_id)
+    task = await get_task(user_id, task_id)
     logger.info("[DB] 任务记录创建完成: local_task_id=%s, volcano_task_id=%s", task_id, volcano_task_id)
     return task
 
 
 async def reserve_task_submission(
+    user_id: str,
     submission_key: str,
     request_fingerprint: str,
     model: str,
@@ -217,7 +220,7 @@ async def reserve_task_submission(
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("BEGIN IMMEDIATE")
         async with db.execute(
-            "SELECT * FROM tasks WHERE submission_key = ? LIMIT 1", (submission_key,)
+            "SELECT * FROM tasks WHERE user_id = ? AND submission_key = ? LIMIT 1", (user_id, submission_key)
         ) as cur:
             row = await cur.fetchone()
             if row:
@@ -228,10 +231,10 @@ async def reserve_task_submission(
         # 即使浏览器生成了新的 key，也拦截两分钟内完全相同的活跃请求。
         async with db.execute(
             """SELECT * FROM tasks
-               WHERE request_fingerprint = ? AND created_at >= ?
+               WHERE user_id = ? AND request_fingerprint = ? AND created_at >= ?
                AND status IN ('submitting','submission_unknown','processing','queued','running','finalizing','succeeded')
                ORDER BY created_at DESC LIMIT 1""",
-            (request_fingerprint, cutoff),
+            (user_id, request_fingerprint, cutoff),
         ) as cur:
             row = await cur.fetchone()
             if row:
@@ -247,17 +250,18 @@ async def reserve_task_submission(
                 estimated_cost_usd, created_at, updated_at)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
-                task_id, _LOCAL_USER, model, prompt, "", None, "submitting",
+                task_id, user_id, model, prompt, "", None, "submitting",
                 ratio, duration, resolution, int(generate_audio), int(watermark), "[]",
                 conversation_id, submission_key, request_fingerprint,
                 float(estimated_cost_usd or 0), now, now,
             ),
         )
         await db.commit()
-    return await get_task(task_id), True
+    return await get_task(user_id, task_id), True
 
 
 async def finalize_task_submission(
+    user_id: str,
     task_id: str,
     volcano_task_id: str,
     input_path: str,
@@ -270,25 +274,25 @@ async def finalize_task_submission(
         await db.execute(
             """UPDATE tasks SET volcano_task_id=?, input_path=?, content_inputs=?,
                api_request_raw=?, api_response_raw=?, status='processing', updated_at=?
-               WHERE id=?""",
+               WHERE id=? AND user_id=?""",
             (
                 volcano_task_id, input_path, json.dumps(content_inputs or []),
                 json.dumps(api_request_raw or {}), json.dumps(api_response_raw or {}),
-                _now_iso(), task_id,
+                _now_iso(), task_id, user_id,
             ),
         )
         await db.commit()
-    return await get_task(task_id)
+    return await get_task(user_id, task_id)
 
 
-async def mark_submission_result(task_id: str, status: str, error_message: str) -> dict:
+async def mark_submission_result(user_id: str, task_id: str, status: str, error_message: str) -> dict:
     """记录确定失败或结果未知的创建请求。"""
     if status not in ("failed", "submission_unknown"):
         raise ValueError(f"非法提交状态: {status}")
-    return await update_task_status(task_id, status, error_message=error_message)
+    return await update_task_status(user_id, task_id, status, error_message=error_message)
 
 
-async def claim_task_finalization(task_id: str) -> str | None:
+async def claim_task_finalization(user_id: str, task_id: str) -> str | None:
     """原子领取视频转存权；同一任务只有一个调用方能成功。"""
     lock_token = str(uuid.uuid4())
     now = _now_iso()
@@ -297,43 +301,43 @@ async def claim_task_finalization(task_id: str) -> str | None:
         cur = await db.execute(
             """UPDATE tasks SET status='finalizing', finalization_lock=?,
                finalization_started_at=?, updated_at=?
-               WHERE id=? AND (
+               WHERE id=? AND user_id=? AND (
                    status IN ('processing','queued','running') OR
                    (status='finalizing' AND finalization_started_at < ?)
                )""",
-            (lock_token, now, now, task_id, stale_before),
+            (lock_token, now, now, task_id, user_id, stale_before),
         )
         await db.commit()
         return lock_token if cur.rowcount == 1 else None
 
 
-async def update_task_usage(task_id: str, usage: dict, actual_cost_usd: float) -> dict:
+async def update_task_usage(user_id: str, task_id: str, usage: dict, actual_cost_usd: float) -> dict:
     total_tokens = int((usage or {}).get("total_tokens") or (usage or {}).get("completion_tokens") or 0)
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             """UPDATE tasks SET total_tokens=?, actual_cost_usd=?, usage_json=?, updated_at=?
-               WHERE id=?""",
-            (total_tokens, float(actual_cost_usd or 0), json.dumps(usage or {}), _now_iso(), task_id),
+               WHERE id=? AND user_id=?""",
+            (total_tokens, float(actual_cost_usd or 0), json.dumps(usage or {}), _now_iso(), task_id, user_id),
         )
         await db.commit()
-    return await get_task(task_id)
+    return await get_task(user_id, task_id)
 
 
-async def get_daily_cost_totals() -> dict:
+async def get_daily_cost_totals(user_id: str) -> dict:
     cutoff = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
             """SELECT COALESCE(SUM(actual_cost_usd),0),
                       COALESCE(SUM(CASE WHEN actual_cost_usd=0 THEN estimated_cost_usd ELSE 0 END),0)
-               FROM tasks WHERE created_at >= ? AND status != 'failed'""",
-            (cutoff,),
+               FROM tasks WHERE user_id = ? AND created_at >= ? AND status != 'failed'""",
+            (user_id, cutoff),
         ) as cur:
             row = await cur.fetchone()
     return {"actual_usd": float(row[0] or 0), "pending_estimated_usd": float(row[1] or 0)}
 
 
 async def update_task_status(
-    task_id: str, status: str, video_url: str = None, error_message: str = None
+    user_id: str, task_id: str, status: str, video_url: str = None, error_message: str = None
 ) -> dict:
     """更新任务状态"""
     updates = ["status = ?", "updated_at = ?"]
@@ -349,16 +353,16 @@ async def update_task_status(
     values.append(task_id)
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            f"UPDATE tasks SET {', '.join(updates)} WHERE id = ?", values
+            f"UPDATE tasks SET {', '.join(updates)} WHERE id = ? AND user_id = ?", values + [user_id]
         )
         await db.commit()
-    return await get_task(task_id)
+    return await get_task(user_id, task_id)
 
 
-async def get_task(task_id: str) -> dict:
+async def get_task(user_id: str, task_id: str) -> dict:
     """获取单个任务"""
     async with aiosqlite.connect(DB_PATH) as db:
-        async with db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)) as cur:
+        async with db.execute("SELECT * FROM tasks WHERE id = ? AND user_id = ?", (task_id, user_id)) as cur:
             row = await cur.fetchone()
             if not row:
                 logger.warning("[DB] 获取任务为空: task_id=%s", task_id)
@@ -367,32 +371,32 @@ async def get_task(task_id: str) -> dict:
     return _parse_json_fields(d, ["content_inputs", "api_request_raw", "api_response_raw", "usage_json"])
 
 
-async def get_user_tasks(user_id: str = _LOCAL_USER, limit: int = 20) -> list:
+async def get_user_tasks(user_id: str, limit: int = 20) -> list:
     """获取任务列表（按创建时间降序）"""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (limit,)
+            "SELECT * FROM tasks WHERE user_id = ? ORDER BY created_at DESC LIMIT ?", (user_id, limit)
         ) as cur:
             rows = await cur.fetchall()
             result = _rows_to_list(rows, cur)
     return [_parse_json_fields(d, ["content_inputs", "usage_json"]) for d in result]
 
 
-async def count_active_tasks_by_model(model_id: str, max_age_hours: int = 12) -> int:
+async def count_active_tasks_by_model(user_id: str, model_id: str, max_age_hours: int = 12) -> int:
     """统计指定模型当前活跃任务数"""
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=max_age_hours)).isoformat()
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
             """SELECT COUNT(*) FROM tasks
-               WHERE model = ? AND status IN ('submitting', 'submission_unknown', 'processing', 'queued', 'running', 'finalizing')
+               WHERE user_id = ? AND model = ? AND status IN ('submitting', 'submission_unknown', 'processing', 'queued', 'running', 'finalizing')
                AND created_at >= ?""",
-            (model_id, cutoff),
+            (user_id, model_id, cutoff),
         ) as cur:
             row = await cur.fetchone()
             return row[0] if row else 0
 
 
-async def get_all_active_tasks(max_age_hours: int = 48) -> list:
+async def system_get_all_active_tasks(max_age_hours: int = 48) -> list:
     """获取所有活跃任务（供后台轮询器使用）"""
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=max_age_hours)).isoformat()
     async with aiosqlite.connect(DB_PATH) as db:
@@ -409,40 +413,40 @@ async def get_all_active_tasks(max_age_hours: int = 48) -> list:
 
 # ===== 对话管理 =====
 
-async def create_conversation(user_id: str = _LOCAL_USER, title: str = "新对话") -> dict:
+async def create_conversation(user_id: str, title: str = "新对话") -> dict:
     """创建一个新的对话"""
     conv_id = str(uuid.uuid4())
     now = _now_iso()
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
             "INSERT INTO conversations (id, user_id, title, created_at, updated_at) VALUES (?,?,?,?,?)",
-            (conv_id, _LOCAL_USER, title, now, now),
+            (conv_id, user_id, title, now, now),
         )
         await db.commit()
-    return await get_conversation(conv_id)
+    return await get_conversation(user_id, conv_id)
 
 
-async def get_user_conversations(user_id: str = _LOCAL_USER, limit: int = 50) -> list:
+async def get_user_conversations(user_id: str, limit: int = 50) -> list:
     """获取对话列表（按更新时间降序）"""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT * FROM conversations ORDER BY updated_at DESC LIMIT ?", (limit,)
+            "SELECT * FROM conversations WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?", (user_id, limit)
         ) as cur:
             rows = await cur.fetchall()
             return _rows_to_list(rows, cur)
 
 
-async def get_conversation(conversation_id: str) -> dict:
+async def get_conversation(user_id: str, conversation_id: str) -> dict:
     """获取单个对话"""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT * FROM conversations WHERE id = ?", (conversation_id,)
+            "SELECT * FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)
         ) as cur:
             row = await cur.fetchone()
             return _row_to_dict(row, cur) if row else {}
 
 
-async def update_conversation(conversation_id: str, **kwargs) -> dict:
+async def update_conversation(user_id: str, conversation_id: str, **kwargs) -> dict:
     """更新对话（可更新 title, thumbnail_url, last_task_id 等）"""
     allowed_fields = {"title", "thumbnail_url", "last_task_id"}
     data = {k: v for k, v in kwargs.items() if k in allowed_fields}
@@ -450,30 +454,30 @@ async def update_conversation(conversation_id: str, **kwargs) -> dict:
         return {}
     data["updated_at"] = _now_iso()
     set_clause = ", ".join(f"{k} = ?" for k in data)
-    values = list(data.values()) + [conversation_id]
+    values = list(data.values()) + [conversation_id, user_id]
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            f"UPDATE conversations SET {set_clause} WHERE id = ?", values
+            f"UPDATE conversations SET {set_clause} WHERE id = ? AND user_id = ?", values
         )
         await db.commit()
-    return await get_conversation(conversation_id)
+    return await get_conversation(user_id, conversation_id)
 
 
-async def delete_conversation(conversation_id: str) -> bool:
+async def delete_conversation(user_id: str, conversation_id: str) -> bool:
     """删除对话（级联删除消息、媒体、任务）"""
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "DELETE FROM chat_messages WHERE conversation_id = ?", (conversation_id,)
+            "DELETE FROM chat_messages WHERE conversation_id = ? AND user_id = ?", (conversation_id, user_id)
         )
         await db.execute(
-            "DELETE FROM media_library WHERE conversation_id = ?", (conversation_id,)
+            "DELETE FROM media_library WHERE conversation_id = ? AND user_id = ?", (conversation_id, user_id)
         )
         await db.execute(
-            "UPDATE tasks SET conversation_id = NULL WHERE conversation_id = ?",
-            (conversation_id,),
+            "UPDATE tasks SET conversation_id = NULL WHERE conversation_id = ? AND user_id = ?",
+            (conversation_id, user_id),
         )
         await db.execute(
-            "DELETE FROM conversations WHERE id = ?", (conversation_id,)
+            "DELETE FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)
         )
         await db.commit()
     return True
@@ -499,7 +503,7 @@ async def save_chat_message(
                (id, conversation_id, user_id, role, text, attachments, task_id, video_url, created_at)
                VALUES (?,?,?,?,?,?,?,?,?)""",
             (
-                msg_id, conversation_id, _LOCAL_USER, role, text,
+                msg_id, conversation_id, user_id, role, text,
                 json.dumps(attachments or []), task_id, video_url, now,
             ),
         )
@@ -514,21 +518,21 @@ async def save_chat_message(
 
 
 async def get_conversation_messages(
-    conversation_id: str, limit: int = 20, before: str = None
+    user_id: str, conversation_id: str, limit: int = 20, before: str = None
 ) -> list:
     """获取对话的消息列表（按时间正序）"""
     if before:
         query = """SELECT * FROM (
-            SELECT * FROM chat_messages WHERE conversation_id = ? AND created_at < ?
+            SELECT * FROM chat_messages WHERE conversation_id = ? AND user_id = ? AND created_at < ?
             ORDER BY created_at DESC LIMIT ?
         ) ORDER BY created_at ASC"""
-        params = (conversation_id, before, limit)
+        params = (conversation_id, user_id, before, limit)
     else:
         query = """SELECT * FROM (
-            SELECT * FROM chat_messages WHERE conversation_id = ?
+            SELECT * FROM chat_messages WHERE conversation_id = ? AND user_id = ?
             ORDER BY created_at DESC LIMIT ?
         ) ORDER BY created_at ASC"""
-        params = (conversation_id, limit)
+        params = (conversation_id, user_id, limit)
 
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(query, params) as cur:
@@ -537,22 +541,22 @@ async def get_conversation_messages(
     return [_parse_json_fields(d, ["attachments"]) for d in result]
 
 
-async def update_chat_message(message_id: str, **kwargs) -> dict:
+async def update_chat_message(user_id: str, message_id: str, **kwargs) -> dict:
     """更新聊天消息（主要用于追加 video_url）"""
     allowed_fields = {"video_url", "text"}
     data = {k: v for k, v in kwargs.items() if k in allowed_fields}
     if not data:
         return {}
     set_clause = ", ".join(f"{k} = ?" for k in data)
-    values = list(data.values()) + [message_id]
+    values = list(data.values()) + [message_id, user_id]
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            f"UPDATE chat_messages SET {set_clause} WHERE id = ?", values
+            f"UPDATE chat_messages SET {set_clause} WHERE id = ? AND user_id = ?", values
         )
         await db.commit()
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT * FROM chat_messages WHERE id = ?", (message_id,)
+            "SELECT * FROM chat_messages WHERE id = ? AND user_id = ?", (message_id, user_id)
         ) as cur:
             row = await cur.fetchone()
             d = _row_to_dict(row, cur)
@@ -561,7 +565,7 @@ async def update_chat_message(message_id: str, **kwargs) -> dict:
 
 # ===== 统计 =====
 
-async def get_user_statistics(user_id: str = _LOCAL_USER) -> dict:
+async def get_user_statistics(user_id: str) -> dict:
     """获取统计数据（直接聚合 tasks 表）"""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
@@ -573,12 +577,12 @@ async def get_user_statistics(user_id: str = _LOCAL_USER) -> dict:
                 COALESCE(SUM(total_tokens), 0) as total_tokens,
                 COALESCE(SUM(actual_cost_usd), 0) as actual_cost_usd,
                 COALESCE(SUM(estimated_cost_usd), 0) as estimated_cost_usd
-            FROM tasks"""
+            FROM tasks WHERE user_id = ?""", (user_id,)
         ) as cur:
             row = await cur.fetchone()
             d = _row_to_dict(row, cur)
 
-        async with db.execute("SELECT COUNT(*) as cnt FROM conversations") as cur:
+        async with db.execute("SELECT COUNT(*) as cnt FROM conversations WHERE user_id = ?", (user_id,)) as cur:
             row = await cur.fetchone()
             conv_count = row[0] if row else 0
 
@@ -624,7 +628,7 @@ async def add_to_media_library(
                     width, height, duration, metadata, created_at, updated_at)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
-                    media_id, _LOCAL_USER, name, file_type, media_type, file_size,
+                    media_id, user_id, name, file_type, media_type, file_size,
                     storage_path, thumbnail_path, source_type, task_id, conversation_id,
                     width, height, duration, json.dumps(metadata or {}), now, now,
                 ),
@@ -658,8 +662,8 @@ async def update_generated_media_by_task(
     """按 task_id 更新已写入媒体库的生成视频信息（合并 metadata）"""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT id, metadata FROM media_library WHERE task_id = ? AND source_type = 'generated' LIMIT 1",
-            (task_id,),
+            "SELECT id, metadata FROM media_library WHERE user_id = ? AND task_id = ? AND source_type = 'generated' LIMIT 1",
+            (user_id, task_id),
         ) as cur:
             row = await cur.fetchone()
             if not row:
@@ -697,15 +701,15 @@ async def update_generated_media_by_task(
 
 
 async def get_media_library(
-    user_id: str = _LOCAL_USER,
+    user_id: str,
     file_type: str = None,
     source_type: str = None,
     limit: int = 100,
     offset: int = 0,
 ) -> list:
     """获取媒体库（按创建时间倒序）"""
-    conditions: list = []
-    params: list = []
+    conditions: list = ["user_id = ?"]
+    params: list = [user_id]
     if file_type:
         conditions.append("file_type = ?")
         params.append(file_type)
@@ -725,23 +729,23 @@ async def get_media_library(
     return [_parse_json_fields(d, ["metadata"]) for d in result]
 
 
-async def delete_media_library_item(item_id: str, user_id: str = _LOCAL_USER) -> dict:
+async def delete_media_library_item(item_id: str, user_id: str) -> dict:
     """获取媒体库项并删除，返回被删除记录（含路径信息供物理文件清理）"""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
-            "SELECT * FROM media_library WHERE id = ?", (item_id,)
+            "SELECT * FROM media_library WHERE id = ? AND user_id = ?", (item_id, user_id)
         ) as cur:
             row = await cur.fetchone()
             if not row:
                 return {}
             d = _row_to_dict(row, cur)
         d = _parse_json_fields(d, ["metadata"])
-        await db.execute("DELETE FROM media_library WHERE id = ?", (item_id,))
+        await db.execute("DELETE FROM media_library WHERE id = ? AND user_id = ?", (item_id, user_id))
         await db.commit()
     return d
 
 
-async def get_media_library_stats(user_id: str = _LOCAL_USER) -> dict:
+async def get_media_library_stats(user_id: str) -> dict:
     """获取媒体库统计数据"""
     async with aiosqlite.connect(DB_PATH) as db:
         async with db.execute(
@@ -759,7 +763,7 @@ async def get_media_library_stats(user_id: str = _LOCAL_USER) -> dict:
                 SUM(CASE WHEN source_type='generated' AND file_type='image' THEN 1 ELSE 0 END) as generated_images,
                 SUM(CASE WHEN source_type='generated' AND file_type='video' THEN 1 ELSE 0 END) as generated_videos,
                 SUM(CASE WHEN source_type='generated' AND file_type='audio' THEN 1 ELSE 0 END) as generated_audios
-            FROM media_library"""
+            FROM media_library WHERE user_id = ?""", (user_id,)
         ) as cur:
             row = await cur.fetchone()
             return _row_to_dict(row, cur) if row else {}

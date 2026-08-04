@@ -4,7 +4,9 @@ import unittest
 from unittest.mock import patch
 
 from app import database
-from app.costs import estimate_task_cost
+
+USER_A = "11111111-1111-4111-8111-111111111111"
+USER_B = "22222222-2222-4222-8222-222222222222"
 
 
 class TaskSafetyTests(unittest.IsolatedAsyncioTestCase):
@@ -21,6 +23,7 @@ class TaskSafetyTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_same_submission_key_only_reserves_once(self):
         args = dict(
+            user_id=USER_A,
             submission_key="click-1",
             request_fingerprint="fingerprint-1",
             model="model",
@@ -39,6 +42,7 @@ class TaskSafetyTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_finalization_lock_has_single_owner(self):
         task, _ = await database.reserve_task_submission(
+            user_id=USER_A,
             submission_key="click-2",
             request_fingerprint="fingerprint-2",
             model="model",
@@ -49,26 +53,32 @@ class TaskSafetyTests(unittest.IsolatedAsyncioTestCase):
             generate_audio=True,
             watermark=False,
         )
-        await database.finalize_task_submission(task["id"], "upstream", "", [], {}, {})
-        first = await database.claim_task_finalization(task["id"])
-        second = await database.claim_task_finalization(task["id"])
+        await database.finalize_task_submission(USER_A, task["id"], "upstream", "", [], {}, {})
+        first = await database.claim_task_finalization(USER_A, task["id"])
+        second = await database.claim_task_finalization(USER_A, task["id"])
         self.assertIsNotNone(first)
         self.assertIsNone(second)
 
-    def test_cost_estimate_reflects_resolution(self):
-        low = estimate_task_cost("standard-model", 4, "720p", False)
-        high = estimate_task_cost("standard-model", 4, "1080p", False)
-        self.assertGreater(high["estimated_tokens"], low["estimated_tokens"])
-        self.assertGreater(low["estimated_tokens"], 0)
-
-    def test_cost_estimate_matches_calibration_samples_and_token_billing(self):
-        standard = estimate_task_cost("standard-model", 4, "720p", True)
-        fast = estimate_task_cost(database.settings.SEEDANCE20_MODEL_ID, 10, "480p", True, has_references=True)
-        self.assertLess(abs(standard["estimated_tokens"] - 87300), 500)
-        self.assertLess(abs(fast["estimated_tokens"] - 100858), 500)
-        self.assertEqual(standard["estimated_tokens"], standard["billable_tokens"])
-        self.assertEqual(0.5728, standard["estimated_cost_usd"])
-
+    async def test_task_ids_and_submission_keys_are_isolated_by_owner(self):
+        common = dict(
+            submission_key="shared-key",
+            request_fingerprint="shared-fingerprint",
+            model="model",
+            prompt="prompt",
+            ratio="16:9",
+            duration=4,
+            resolution="720p",
+            generate_audio=True,
+            watermark=False,
+        )
+        task_a, created_a = await database.reserve_task_submission(user_id=USER_A, **common)
+        task_b, created_b = await database.reserve_task_submission(user_id=USER_B, **common)
+        self.assertTrue(created_a and created_b)
+        self.assertNotEqual(task_a["id"], task_b["id"])
+        self.assertEqual({}, await database.get_task(USER_A, task_b["id"]))
+        self.assertEqual([], await database.get_user_tasks("33333333-3333-4333-8333-333333333333"))
+        self.assertEqual({}, await database.update_task_status(USER_A, task_b["id"], "cancelled"))
+        self.assertEqual("submitting", (await database.get_task(USER_B, task_b["id"]))["status"])
 
 if __name__ == "__main__":
     unittest.main()

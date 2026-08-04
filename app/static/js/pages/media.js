@@ -200,7 +200,7 @@ window.AppModules.media = {
         async loadMediaStats() {
             try {
                 if (!this.user) return;
-                const resp = await fetch(`/api/media/library/stats?user_id=${this.user.id}`);
+                const resp = await window.apiFetch('/api/media/library/stats');
                 if (resp.ok) {
                     this.mediaStats = await resp.json();
                 }
@@ -229,7 +229,6 @@ window.AppModules.media = {
 
             try {
                 const params = new URLSearchParams({
-                    user_id: this.user.id,
                     limit: this.pageSize.toString(),
                     offset: ((this.currentPage - 1) * this.pageSize).toString(),
                 });
@@ -241,7 +240,7 @@ window.AppModules.media = {
                     params.append('source_type', this.filterMediaSource);
                 }
 
-                const resp = await fetch(`/api/media/library?${params.toString()}`, {
+                const resp = await window.apiFetch(`/api/media/library?${params.toString()}`, {
                     signal: this._mediaLoadAbortController.signal
                 });
 
@@ -270,7 +269,7 @@ window.AppModules.media = {
             if (!confirm('确认删除？')) return;
 
             try {
-                const resp = await fetch(`/api/media/${itemId}?user_id=${this.user.id}`, { method: 'DELETE' });
+                const resp = await window.apiFetch(`/api/media/${itemId}`, { method: 'DELETE' });
                 if (resp.ok) {
                     this.mediaLibrary = this.mediaLibrary.filter(m => m.id !== itemId);
                     this.mediaLibraryAll = this.mediaLibrary;

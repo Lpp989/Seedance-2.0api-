@@ -36,12 +36,20 @@
             </nav>
 
             <div class="home-nav-actions">
+                <button @click="enterWorkspace('settings'); loadCredentialSettings()" class="home-icon-button" aria-label="API 设置" title="API 设置">
+                    <span class="material-symbols-outlined">key</span>
+                </button>
+                <span class="hidden sm:inline text-xs" x-text="user?.username || ''"></span>
+                <button @click="logout()" class="home-icon-button" aria-label="退出登录" title="退出登录">
+                    <span class="material-symbols-outlined">logout</span>
+                </button>
                 <button @click="toggleTheme()" class="home-icon-button theme-toggle"
                     :aria-label="themeMode === 'dark' ? '切换到白天模式' : '切换到黑夜模式'"
                     :title="themeMode === 'dark' ? '切换到白天模式' : '切换到黑夜模式'">
                     <span class="material-symbols-outlined" x-text="themeMode === 'dark' ? 'light_mode' : 'dark_mode'"></span>
                 </button>
-                <button @click="enterWorkspace('generator')" class="home-workspace-button">
+                <button @click="enterWorkspace('generator')" aria-label="进入工作台" :disabled="!appReady"
+                    :aria-busy="!appReady" class="home-workspace-button disabled:cursor-wait disabled:opacity-60">
                     <span>进入工作台</span>
                     <span class="material-symbols-outlined">arrow_forward</span>
                 </button>
